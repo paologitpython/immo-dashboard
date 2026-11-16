@@ -200,6 +200,7 @@ points, le projet fait volontairement autrement.
 | Ventes d'un seul logement uniquement | Répartir le prix d'une vente groupée | Le prix porte sur toute la vente : le répartir serait inventer des données |
 | Médiane et quartiles | Moyenne | Quelques biens d'exception tirent la moyenne vers le haut |
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
+| Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
 | Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer chez l'évaluateur quoi qu'il arrive |
 | Streamlit | Dash, Panel | Imposé par la consigne ; la navigation multipage suffit |
 | Docker par défaut, environnement virtuel en repli | Un seul des deux | Docker pour la portabilité, le repli pour une machine sans Docker |
@@ -211,6 +212,7 @@ points, le projet fait volontairement autrement.
 
 | Risque | Parade |
 |---|---|
+| L'API Géo ne répond pas (constaté pendant la recette : 2 fichiers sur 8 en échec) | Les contours ne sont pas bloquants : reprise des derniers contours connus, délai d'attente limité à 60 secondes |
 | data.gouv.fr change l'adresse ou le format des fichiers | Contrôle des colonnes à l'extraction ; surveillance mensuelle (`sources.yml`) ; instantané de secours |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |

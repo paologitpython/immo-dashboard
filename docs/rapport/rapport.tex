@@ -103,7 +103,7 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 78 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 82 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
 Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
@@ -213,6 +213,12 @@ Trois précautions la rendent robuste :
 \end{itemize}
 Les fichiers déjà présents et valides sont réutilisés : un second lancement
 prend deux secondes au lieu de deux minutes.
+
+Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
+calculer : un seul fichier DVF manquant arrête le pipeline. Les contours des
+communes, eux, ne changent presque jamais : si l'API Géo ne répond pas,
+l'extraction le signale et la transformation reprend les derniers contours
+connus, fournis avec le dépôt.
 
 \subsection{Les connecteurs}
 
@@ -333,6 +339,13 @@ corrigés : le script attendait deux minutes un Streamlit déjà arrêté, et un
 port pris entre le test et le démarrage faisait échouer le déploiement. Il
 détecte maintenant l'arrêt du processus et réessaie sur le port suivant.
 
+La recette finale, un clone neuf dans un dossier dont le nom contient un
+espace, en a révélé un troisième. Ce jour-là, l'API Géo a échoué pour 2 des 8
+fichiers de contours : le déploiement a abouti, mais en 11 minutes et avec
+l'instantané de secours, alors que toutes les ventes avaient été téléchargées.
+C'est ce qui nous a conduits à rendre les contours non bloquants et à limiter
+leur délai d'attente à 60 secondes.
+
 \begin{table}[h]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L L@{}}
@@ -343,6 +356,7 @@ Docker absent ou arrêté & Bascule en mode local, avec un message. \\
 Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
 Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
 Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
+API des contours en panne & Ventes à jour, derniers contours connus. \\
 Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
 Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
 Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
@@ -379,7 +393,7 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 78 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 82 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
 l'application et les scripts Bash. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
@@ -517,7 +531,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 78 tests. \\
+\code{pytest} & Lance les 82 tests. \\
 \bottomrule
 \end{tabularx}
 \end{table}

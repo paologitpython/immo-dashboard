@@ -19,6 +19,10 @@ L'application démarre donc toujours : sans réseau, après un pipeline en
 échec, ou sur un serveur qui n'exécute pas le pipeline (Render). La page
 « Données et méthode » indique laquelle des deux sources est affichée.
 
+L'instantané sert aussi de référentiel géographique de repli : si l'API Géo
+ne fournit pas les contours d'un département, la transformation reprend
+ceux de `secours/` et calcule quand même des ventes à jour.
+
 ## Mettre à jour l'instantané
 
 ```bash
