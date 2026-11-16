@@ -212,23 +212,31 @@ def arrondir_coordonnees(coordonnees, decimales: int = 4):
     return coordonnees
 
 
-def construire_zones(ventes: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Construit le référentiel des zones et leurs contours simplifiés.
+COLONNES_ZONES = [
+    "code_zone",
+    "nom_zone",
+    "code_departement",
+    "population",
+    "longitude",
+    "latitude",
+    "a_un_contour",
+]
+
+
+def zones_depuis_contours_bruts() -> tuple[list[dict], list[dict]]:
+    """Lit les contours téléchargés par l'extraction et les simplifie.
 
     Les contours officiels sont très détaillés : on les simplifie (tolérance
     d'environ 40 m) pour que la carte s'affiche vite dans le navigateur.
+    Un fichier absent ou illisible est ignoré : le repli s'en charge.
     """
-    fichiers = sorted((config.DOSSIER_BRUT / "contours").glob("contours_*.geojson"))
-    if not fichiers:
-        raise FileNotFoundError(
-            f"Aucun fichier de contours dans {config.DOSSIER_BRUT / 'contours'}."
-        )
-
-    lignes = []
-    entites = []
-    for chemin in fichiers:
-        contenu = json.loads(chemin.read_text(encoding="utf-8"))
-        for entite in contenu["features"]:
+    lignes, entites = [], []
+    for chemin in sorted((config.DOSSIER_BRUT / "contours").glob("contours_*.geojson")):
+        try:
+            contenu = json.loads(chemin.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for entite in contenu.get("features", []):
             proprietes = entite["properties"]
             code = str(proprietes["code"])
             if code == config.CODE_COMMUNE_PARIS or entite.get("geometry") is None:
@@ -260,12 +268,53 @@ def construire_zones(ventes: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
                     },
                 }
             )
+    return lignes, entites
 
-    zones = pd.DataFrame(lignes).drop_duplicates(subset="code_zone")
 
-    # Certaines ventes portent le code d'une commune qui a fusionné depuis :
-    # elle n'a plus de contour. On la garde dans les classements (avec le nom
-    # donné par DVF), mais elle n'apparaîtra pas sur la carte.
+def zones_depuis_instantane(departements: set[str]) -> tuple[list[dict], list[dict]]:
+    """Reprend, pour ces départements, les contours de l'instantané de secours.
+
+    Les limites des communes changent très rarement : si l'API Géo ne répond
+    pas, mieux vaut des ventes fraîches sur les derniers contours connus que
+    pas de mise à jour du tout.
+    """
+    fichier_zones = config.DOSSIER_SECOURS / "zones.parquet"
+    fichier_contours = config.DOSSIER_SECOURS / contrat.FICHIER_CONTOURS
+    if not departements or not fichier_zones.exists() or not fichier_contours.exists():
+        return [], []
+    zones = pd.read_parquet(fichier_zones)
+    zones = zones[zones["code_departement"].isin(list(departements)) & zones["a_un_contour"]]
+    lignes = zones[COLONNES_ZONES].astype({"population": "object"}).to_dict("records")
+    contours = json.loads(fichier_contours.read_text(encoding="utf-8"))
+    entites = [entite for entite in contours["features"] if entite["id"][:2] in departements]
+    return lignes, entites
+
+
+def construire_zones(ventes: pd.DataFrame) -> tuple[pd.DataFrame, dict, list[str]]:
+    """Construit le référentiel des zones et leurs contours.
+
+    Retourne aussi la liste des départements dont les contours viennent de
+    l'instantané, faute d'avoir pu être téléchargés.
+    """
+    lignes, entites = zones_depuis_contours_bruts()
+
+    attendus = set(ventes["code_departement"].unique())
+    manquants = attendus - {ligne["code_departement"] for ligne in lignes}
+    lignes_secours, entites_secours = zones_depuis_instantane(manquants)
+    repris = sorted({ligne["code_departement"] for ligne in lignes_secours})
+    if repris:
+        print(
+            "[ALERTE] Contours non téléchargés pour : "
+            + ", ".join(repris)
+            + ". Reprise des derniers contours connus (instantané)."
+        )
+
+    zones = pd.DataFrame(lignes + lignes_secours, columns=COLONNES_ZONES)
+    zones = zones.drop_duplicates(subset="code_zone")
+
+    # Certaines ventes portent le code d'une commune qui a fusionné depuis,
+    # ou d'un département sans contours disponibles : la zone reste dans les
+    # classements (avec le nom donné par DVF), mais pas sur la carte.
     connues = set(zones["code_zone"])
     orphelines = (
         ventes.loc[~ventes["code_zone"].isin(connues)]
@@ -276,11 +325,12 @@ def construire_zones(ventes: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     orphelines["a_un_contour"] = False
     zones = pd.concat([zones, orphelines], ignore_index=True)
     zones["nom_departement"] = zones["code_departement"].map(config.NOMS_DEPARTEMENTS)
-    zones["population"] = zones["population"].astype("Int64")
+    zones["population"] = pd.to_numeric(zones["population"], errors="coerce").astype("Int64")
+    zones["a_un_contour"] = zones["a_un_contour"].astype(bool)
     zones = zones.sort_values("code_zone").reset_index(drop=True)
 
-    contours = {"type": "FeatureCollection", "features": entites}
-    return zones, contours
+    contours = {"type": "FeatureCollection", "features": entites + entites_secours}
+    return zones, contours, repris
 
 
 def construire_territoires() -> pd.DataFrame:
@@ -317,7 +367,7 @@ def main() -> int:
     print(f"[INFO] {len(ventes)} ventes lues")
 
     ventes_territoires = avec_territoires(ventes)
-    zones, contours = construire_zones(ventes)
+    zones, contours, contours_repris = construire_zones(ventes)
 
     tables = {
         "zones": zones,
@@ -347,6 +397,7 @@ def main() -> int:
             "ventes": int(len(ventes)),
             "zones": int(len(zones)),
             "zones_sans_contour": int((~zones["a_un_contour"]).sum()),
+            "departements_aux_contours_repris": contours_repris,
             "ventes_par_type": {
                 str(type_bien): int(nombre)
                 for type_bien, nombre in ventes["type_bien"].value_counts().items()

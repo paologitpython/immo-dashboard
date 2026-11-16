@@ -77,6 +77,15 @@ else:
     )
 
 perimetre, volumes = meta["perimetre"], meta["volumes"]
+
+contours_repris = volumes.get("departements_aux_contours_repris", [])
+if contours_repris:
+    st.info(
+        "Les contours des communes n'ont pas pu être téléchargés pour : "
+        + ", ".join(contours_repris)
+        + ". La carte utilise les derniers contours connus ; les ventes, elles, sont à jour.",
+        icon=":material/map:",
+    )
 colonnes = st.columns(4)
 colonnes[0].metric("Ventes analysées", formats.entier(volumes["ventes"]), border=True)
 colonnes[1].metric("Communes et arrondissements", formats.entier(volumes["zones"]), border=True)
