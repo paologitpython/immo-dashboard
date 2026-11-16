@@ -1,0 +1,56 @@
+{
+  "genere_le": "2026-11-16T13:57:46+00:00",
+  "source": "Demandes de valeurs foncières géolocalisées (data.gouv.fr) et API Géo",
+  "licence": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+  "perimetre": {
+    "region": "Île-de-France",
+    "departements": [
+      "75",
+      "77",
+      "78",
+      "91",
+      "92",
+      "93",
+      "94",
+      "95"
+    ],
+    "annees": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "premiere_vente": "2021-01-01",
+    "derniere_vente": "2025-12-31"
+  },
+  "volumes": {
+    "ventes": 677665,
+    "zones": 1287,
+    "zones_sans_contour": 2,
+    "departements_aux_contours_repris": [],
+    "ventes_par_type": {
+      "Appartement": 469642,
+      "Maison": 208023
+    }
+  },
+  "seuils": {
+    "surface_min_m2": 9.0,
+    "surface_max_m2": 500.0,
+    "prix_min_euros": 10000.0,
+    "prix_max_euros": 20000000.0,
+    "prix_m2_min_euros": 500.0,
+    "prix_m2_max_euros": 30000.0
+  },
+  "bilan_nettoyage": {
+    "lignes_brutes": 2433220,
+    "apres_nature_vente": 2125296,
+    "locaux_distincts": 889855,
+    "apres_vente_un_seul_logement": 685715,
+    "apres_valeurs_renseignees": 685446,
+    "apres_bornes_surface_prix": 680238,
+    "apres_bornes_prix_m2": 677665,
+    "ventes_finales": 677665
+  },
+  "largeur_tranche_prix_m2": 500
+}

@@ -1,0 +1,21 @@
+# Tout ce qui n'a rien à faire dans l'image : elle reste petite, sa
+# construction est rapide, et aucun secret local n'y entre par accident.
+.git
+.github
+.venv
+.env
+.run
+.claude
+logs
+docs
+tests
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.DS_Store
+data/raw
+data/clean
+data/final
+data/*.partiel
+*.md

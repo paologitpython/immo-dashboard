@@ -1,0 +1,166 @@
+# =============================================================================
+# Intégration continue : à chaque push et à chaque pull request, GitHub
+# vérifie sur des machines neuves que le projet se teste et SE DÉPLOIE.
+#
+#   qualite      linters (Bash et Python) et tests automatiques
+#   docker       ./deploy.sh docker, comme le ferait l'évaluateur
+#   portabilite  ./deploy.sh local sous Linux, macOS et Windows
+#
+# Render ne met en ligne la branche main que si ces contrôles réussissent
+# (voir render.yaml).
+# =============================================================================
+name: Intégration continue
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# Le workflow lit le dépôt et ne peut rien y écrire.
+permissions:
+  contents: read
+
+# Un nouveau push sur la même branche annule l'exécution précédente.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Périmètre réduit : le pipeline complet prendrait plusieurs minutes par
+  # tâche. Un département et une année suffisent à exercer chaque étape.
+  DEPARTEMENTS: "94"
+  ANNEES: "2025"
+  NO_COLOR: "1"
+
+jobs:
+  qualite:
+    name: Qualité et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Installer les dépendances de développement
+        run: pip install -r requirements-dev.txt
+
+      - name: Vérifier les scripts Bash (shellcheck)
+        run: shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh
+
+      - name: Vérifier le code Python (ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Lancer les tests
+        run: pytest
+
+  docker:
+    name: Déploiement Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Déployer comme l'évaluateur (./deploy.sh docker)
+        run: ./deploy.sh docker
+
+      - name: Vérifier que le dashboard répond
+        run: |
+          ./deploy.sh status
+          bash scripts/healthcheck.sh 8501
+          curl --fail --silent --show-error http://127.0.0.1:8501/ | grep --quiet --ignore-case "streamlit"
+
+      - name: Vérifier que le conteneur ne tourne pas en root
+        run: |
+          utilisateur="$(docker compose exec -T app id -u)"
+          echo "Identifiant de l'utilisateur dans le conteneur : ${utilisateur}"
+          test "${utilisateur}" != "0"
+
+      - name: Vérifier l'état de santé déclaré par Docker
+        run: |
+          for essai in $(seq 1 30); do
+            etat="$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q app)")"
+            echo "Essai ${essai} : ${etat}"
+            if [ "${etat}" = "healthy" ]; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+
+      - name: Redéployer par-dessus puis arrêter
+        run: |
+          ./deploy.sh docker --sans-pipeline
+          ./deploy.sh stop
+          if ./deploy.sh status; then echo "Le dashboard tourne encore"; exit 1; fi
+
+      - name: Afficher les journaux en cas d'échec
+        if: failure()
+        run: |
+          cat logs/deploy.log || true
+          docker compose logs --tail 100 || true
+
+  portabilite:
+    name: Déploiement local (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 25
+    strategy:
+      # Un échec sur un système n'interrompt pas les deux autres : on veut
+      # savoir lesquels fonctionnent.
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        # Sous Windows, « bash » est Git Bash : le même script partout.
+        shell: bash
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Déployer en mode local (./deploy.sh local)
+        run: ./deploy.sh local --detache
+
+      - name: Vérifier que le dashboard répond
+        run: |
+          ./deploy.sh status
+          bash scripts/healthcheck.sh 8501
+          curl --fail --silent --show-error http://127.0.0.1:8501/ | grep --quiet --ignore-case "streamlit"
+
+      # Informatif : la réussite du déploiement ne doit pas dépendre de la
+      # disponibilité de data.gouv.fr ou de l'API Géo au moment du test.
+      - name: Indiquer la source des données affichées
+        run: |
+          if [ -s data/final/metadonnees.json ]; then
+            echo "Données fraîches calculées par le pipeline :"
+            cat data/raw/manifeste.csv
+          else
+            echo "::warning::Sources indisponibles : le dashboard sert l'instantané de secours."
+          fi
+
+      - name: Redéployer par-dessus puis arrêter
+        run: |
+          ./deploy.sh local --detache --sans-pipeline
+          ./deploy.sh stop
+          if ./deploy.sh status; then echo "Le dashboard tourne encore"; exit 1; fi
+
+      - name: Afficher les journaux en cas d'échec
+        if: failure()
+        run: |
+          cat logs/deploy.log || true
+          cat logs/pipeline.log || true
+          cat logs/app.log || true

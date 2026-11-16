@@ -1,0 +1,579 @@
+% =============================================================================
+% Rapport du projet immo-dashboard
+% Compilation : ./scripts/build_rapport.sh   (ou : tectonic docs/rapport/rapport.tex)
+% Contrainte : huit pages au plus hors annexes.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usepackage[a4paper,top=2.2cm,bottom=2.3cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+
+% --- Couleurs (les mêmes que dans le dashboard) ------------------------------
+\definecolor{bleu}{HTML}{2A78D6}
+\definecolor{bleuclair}{HTML}{CDE2FB}
+\definecolor{gris}{HTML}{52514E}
+\definecolor{grisclair}{HTML}{F1F0EC}
+
+% --- Mise en page ------------------------------------------------------------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlist{itemsep=0.15em,topsep=0.25em,leftmargin=1.4em}
+\titleformat{\section}{\Large\bfseries\color{bleu}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.35em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.2em}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris}immo-dashboard}
+\fancyhead[R]{\small\color{gris}Ingénierie du code, M2 MoSEF}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% \code{texte} : nom de fichier ou commande, soulignés compris.
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\begin{document}
+
+% =============================================================================
+% Page de titre (intégrée à la première page pour économiser la place)
+% =============================================================================
+\thispagestyle{plain}
+\begin{center}
+  {\small Université Paris 1 Panthéon-Sorbonne \quad·\quad Master 2 MoSEF \quad·\quad
+   Ingénierie du code (R.~Rahari)}\\[0.9em]
+  {\huge\bfseries\color{bleu} immo-dashboard}\\[0.35em]
+  {\Large Déployer un tableau de bord immobilier comme en entreprise}\\[0.8em]
+  {\large Paolo SAKIR \quad·\quad Apollinaire Eyitayo MONTEIRO}\\[0.3em]
+  {\small Novembre 2026 \quad·\quad
+   \url{https://github.com/paologitpython/immo-dashboard}}
+\end{center}
+\vspace{0.2em}
+{\color{bleu}\hrule height 0.8pt}
+\vspace{0.6em}
+
+% =============================================================================
+\section{Objectif et résultat}
+% =============================================================================
+
+La consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
+script, et l'application fonctionne. Les fonctionnalités ne sont pas
+évaluées ; le déploiement, sa robustesse, sa portabilité et sa documentation
+le sont. Nous avons donc gardé une application simple et consacré l'essentiel
+du travail à l'infrastructure.
+
+\textbf{Le produit.} Pour les particuliers qui veulent acheter un logement en
+Île-de-France, immo-dashboard est un tableau de bord qui montre où le mètre
+carré est le plus cher, le moins cher, et comment il évolue, à partir des
+ventes réellement conclues.
+
+\textbf{Le résultat.} Trois commandes suffisent :
+
+\begin{center}
+\colorbox{grisclair}{\parbox{0.92\linewidth}{\ttfamily\small
+git clone https://github.com/paologitpython/immo-dashboard.git\\
+cd immo-dashboard\\
+./deploy.sh}}
+\end{center}
+
+Le script choisit Docker s'il est disponible, sinon un environnement virtuel
+Python ; il télécharge les données, calcule les indicateurs et lance le
+tableau de bord. Ce parcours est rejoué automatiquement à chaque modification
+sur des machines neuves sous Linux, macOS et Windows (section~\ref{sec:ci}).
+Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
+\toprule
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 82 \\
+Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
+Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
+Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
+\bottomrule
+\end{tabularx}
+\caption{Le projet en chiffres (mesures sur un Mac à processeur ARM, novembre 2026).}
+\label{tab:chiffres}
+\end{table}
+
+% =============================================================================
+\section{Architecture}
+% =============================================================================
+
+Nous avons repris le schéma d'architecture applicative du cours : une source,
+trois traitements successifs, une interface. La figure~\ref{fig:pipeline}
+montre comment il se traduit dans le dépôt.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    boite/.style={draw=gris!55, fill=grisclair, rounded corners=3pt,
+                  minimum height=1.35cm, text width=2.15cm, align=center,
+                  font=\scriptsize},
+    fleche/.style={-{Stealth[length=2.2mm]}, thick, color=gris},
+    etape/.style={font=\scriptsize\bfseries, color=bleu, align=center},
+    node distance=0.95cm]
+  \node[boite] (source) {\textbf{Sources}\\DVF (data.gouv.fr)\\API Géo};
+  \node[boite, right=of source] (brutes) {\textbf{Données brutes}\\\code{data/raw}\\CSV compressés};
+  \node[boite, right=of brutes] (propres) {\textbf{Données nettoyées}\\\code{data/clean}\\Parquet};
+  \node[boite, right=of propres] (finales) {\textbf{Données finales}\\\code{data/final}\\Parquet, GeoJSON};
+  \node[boite, right=of finales, fill=bleuclair, draw=bleu] (front) {\textbf{Tableau de bord}\\Streamlit\\six pages};
+  \draw[fleche] (source) -- (brutes);
+  \draw[fleche] (brutes) -- (propres);
+  \draw[fleche] (propres) -- (finales);
+  \draw[fleche] (finales) -- (front);
+  \node[etape, below=0.85cm of $(source)!0.5!(brutes)$] {Extraction\\Bash};
+  \node[etape, below=0.85cm of $(brutes)!0.5!(propres)$] {Nettoyage\\Python};
+  \node[etape, below=0.85cm of $(propres)!0.5!(finales)$] {Transformation\\Python};
+  \node[etape, below=0.85cm of $(finales)!0.5!(front)$] {Exposition};
+  \node[boite, above=0.7cm of propres, minimum height=0.8cm, text width=2.9cm]
+       (secours) {\textbf{Instantané} \code{data/secours}\\versionné dans Git};
+  \draw[fleche, dashed] (secours.east) -| node[pos=0.27, above, font=\scriptsize, color=gris]
+       {si \code{data/final} manque} (front.north);
+\end{tikzpicture}
+\caption{Le pipeline de données. Chaque étape lit le dossier de la précédente
+et n'écrit que dans le sien ; un orchestrateur en Bash les enchaîne.}
+\label{fig:pipeline}
+\end{figure}
+
+Deux principes structurent l'ensemble.
+
+\textbf{Le tableau de bord ne calcule rien.} Tous les indicateurs sont
+préparés par le pipeline. L'application lit 1,9~Mo de fichiers agrégés au lieu
+de 677\,665 ventes : elle démarre en quelques secondes et tient dans un serveur de
+512~Mo de mémoire. Une médiane ne s'additionnant pas, chaque combinaison de
+filtres proposée à l'écran (territoire, type de bien, période) est calculée à
+l'avance à partir des ventes elles-mêmes.
+
+\textbf{L'application démarre toujours.} Un instantané des données finales
+(1,8~Mo) est versionné dans le dépôt. Si le pipeline n'a pas tourné ou a
+échoué, le tableau de bord l'utilise et l'indique à l'écran. Une panne de
+réseau chez l'évaluateur ne produit donc jamais une page d'erreur.
+
+% =============================================================================
+\section{Le pipeline : un langage par tâche}
+% =============================================================================
+
+La consigne impose une étape en shell et demande que les connecteurs entre
+étapes utilisent le langage le plus adapté. Notre règle : \emph{le shell
+déplace et vérifie des fichiers et enchaîne des programmes ; Python calcule
+sur des tableaux.}
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+Étape & Langage & Pourquoi \\
+\midrule
+Extraction & Bash & Télécharger avec \code{curl}, réessayer, tester qu'une archive
+est intacte : des opérations sur des fichiers, sans dépendance à installer. \\
+Nettoyage & Python & Regrouper les lignes d'une même vente, typer, filtrer :
+quelques lignes avec pandas, illisible en \code{awk}. \\
+Transformation & Python & Médianes et quartiles sur plusieurs dizaines de
+regroupements. \\
+Orchestration & Bash & Lancer quatre programmes et réagir à leur code retour
+est le rôle premier du shell. \\
+\bottomrule
+\end{tabularx}
+\caption{Répartition des langages dans le pipeline.}
+\label{tab:langages}
+\end{table}
+
+\subsection{L'étape en Bash : l'extraction}
+
+\code{pipeline/extraction.sh} télécharge 40 fichiers de ventes (8 départements,
+5 années) depuis data.gouv.fr et 8 fichiers de contours auprès de l'API Géo.
+Trois précautions la rendent robuste :
+\begin{itemize}
+  \item \textbf{écriture atomique} : \code{curl} écrit dans un fichier
+        \code{.partiel}, renommé seulement en cas de succès. Une coupure de
+        réseau ne laisse jamais un fichier tronqué à la place du bon ;
+  \item \textbf{validation} : chaque fichier doit être non vide
+        (\code{[[ -s ]]}), être une archive intacte (\code{gzip -t}) et contenir
+        les colonnes dont le nettoyage a besoin ;
+  \item \textbf{traçabilité} : un manifeste CSV inventorie chaque fichier avec
+        sa taille, son nombre de lignes et son empreinte SHA-256.
+\end{itemize}
+Les fichiers déjà présents et valides sont réutilisés : un second lancement
+prend deux secondes au lieu de deux minutes.
+
+Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
+calculer : un seul fichier DVF manquant arrête le pipeline. Les contours des
+communes, eux, ne changent presque jamais : si l'API Géo ne répond pas,
+l'extraction le signale et la transformation reprend les derniers contours
+connus, fournis avec le dépôt.
+
+\subsection{Les connecteurs}
+
+\textbf{Le code retour} est le premier connecteur. L'orchestrateur
+\code{run_pipeline.sh} arrête tout au premier échec et renvoie un code propre à
+l'étape fautive (10, 20, 30 ou 40) : l'appelant sait où regarder sans lire les
+journaux. \textbf{Les fichiers} sont le second. Entre Bash et Python, les CSV
+restent compressés : pandas les lit directement, ce qui évite d'écrire près de 450~Mo
+sur le disque. Entre les étapes Python, le format Parquet conserve les types
+et se lit en une fraction de seconde. \textbf{Un contrat de données}
+(\code{pipeline/contrat.py}) ferme la chaîne : il liste les fichiers et les
+colonnes que le tableau de bord attend, et sert à trois moments : à la fin du
+pipeline, au démarrage de l'application et dans les tests.
+
+Un point faible subsiste, que nous avons choisi de surveiller plutôt que de
+masquer : la liste des colonnes attendues est écrite deux fois, une en Bash
+et une en Python. Un test vérifie que les deux restent identiques.
+
+\subsection{Les règles de nettoyage}
+
+Le fichier DVF compte une ligne par local et par parcelle, et non une ligne
+par vente : une maison vendue avec trois parcelles y occupe trois lignes. Le
+prix, lui, porte sur toute la vente. Nous ne gardons donc que les ventes d'un
+seul appartement ou d'une seule maison, car répartir le prix d'une vente
+groupée reviendrait à inventer des données. Des bornes écartent ensuite les
+valeurs aberrantes. Le pipeline compte les lignes restantes après chaque
+règle (annexe~\ref{ann:nettoyage}) et le tableau de bord publie ce bilan :
+le nettoyage est vérifiable.
+
+% =============================================================================
+\section{Le tableau de bord}
+% =============================================================================
+
+L'application Streamlit compte six pages et trois filtres communs. Elle
+répond à la question d'un acheteur, \og où puis-je acheter avec mon
+budget ?\fg{}, sans qu'il ait de question à saisir : c'est un tableau de bord,
+pas un assistant.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.80\linewidth]{../images/carte.png}
+\caption{La page \og Carte \fg{} : 1\,235 communes et arrondissements colorés
+selon le prix médian au m².}
+\label{fig:carte}
+\end{figure}
+
+Deux choix statistiques méritent d'être signalés. Les classements ignorent
+les zones comptant moins de 30 ventes (seuil réglable) : avec cinq ventes, une
+médiane change du tout au tout à la vente suivante. Et les courbes mensuelles
+sont lissées sur trois mois : brutes, elles oscillent fortement, car la part
+de Paris dans les ventes d'appartements enregistrées varie d'un mois à
+l'autre (de 26~\% à 38~\% en 2025). Sans lissage, le graphique montrerait cet effet de
+composition, et non l'évolution des prix.
+
+% =============================================================================
+\section{Conteneurisation}
+% =============================================================================
+
+Docker répond à la question posée par le cours : faire tourner le même
+programme sur des systèmes différents. Une seule image sert trois usages : le
+tableau de bord, le pipeline (même image, autre commande) et le serveur Render.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+Choix & Raison \\
+\midrule
+Image \code{python:3.12-slim} & Version maintenue, disponible pour processeurs
+Intel/AMD et ARM. \\
+Dépendances copiées avant le code & Docker réutilise la couche des
+bibliothèques tant que \code{requirements.txt} ne change pas. \\
+Utilisateur \code{immo} (uid 10001) & L'application ne tourne jamais en
+\code{root}. \\
+Système de fichiers en lecture seule & Une faille dans l'application ne permet
+pas de modifier le conteneur. \\
+\code{HEALTHCHECK} & Docker sait si l'application répond, pas seulement si
+elle est démarrée. \\
+\code{exec} dans le point d'entrée & Streamlit reçoit le signal d'arrêt et se
+ferme proprement. \\
+\bottomrule
+\end{tabularx}
+\caption{Principaux choix du \code{Dockerfile} et de \code{docker-compose.yml}.}
+\label{tab:docker}
+\end{table}
+
+\textbf{Un écart assumé avec le cours.} L'exemple du cours monte un dossier
+de la machine dans le conteneur (\code{--mount type=bind}). Ce montage pose
+deux problèmes de portabilité sous Linux : le conteneur écrit avec un autre
+utilisateur que le propriétaire du dossier, et SELinux, actif par défaut sur
+Red Hat et CentOS, bloque l'accès. Nous utilisons un \textbf{volume nommé},
+géré par Docker, qui se comporte de la même façon partout. Le tableau de bord
+le monte en lecture seule ; seul le pipeline peut y écrire.
+
+% =============================================================================
+\section{Le script de déploiement}
+% =============================================================================
+
+\code{deploy.sh} est le point d'entrée unique. Il réunit ce que le cours
+sépare en \code{install.sh} et \code{launch.sh}, et procède en six temps :
+création de \code{.env} depuis le modèle, choix du mode, arrêt d'une instance
+précédente, recherche d'un port libre, déploiement, puis attente d'une
+réponse HTTP avant d'annoncer le succès.
+
+\textbf{Portabilité.} Le script évite tout ce qui diffère d'un système à
+l'autre. Il reste compatible avec Bash~3.2, la version ancienne que macOS
+livre encore. Il teste un port avec \code{/dev/tcp}, fonctionnalité de Bash
+lui-même, plutôt qu'avec \code{lsof} ou \code{ss}, absents de certains
+systèmes. Il cherche Python sous ses différents noms (\code{python3},
+\code{python}, \code{py -3}) et active l'environnement virtuel dans
+\code{bin/} ou dans \code{Scripts/} selon le système. Enfin,
+\code{.gitattributes} impose des fins de ligne Unix : un script enregistré
+avec des fins de ligne Windows ne s'exécute plus.
+
+\textbf{Robustesse.} Le tableau~\ref{tab:cas} liste les situations que nous
+avons provoquées. Deux défauts sont apparus pendant ces essais et ont été
+corrigés : le script attendait deux minutes un Streamlit déjà arrêté, et un
+port pris entre le test et le démarrage faisait échouer le déploiement. Il
+détecte maintenant l'arrêt du processus et réessaie sur le port suivant.
+
+La recette finale, un clone neuf dans un dossier dont le nom contient un
+espace, en a révélé un troisième. Ce jour-là, l'API Géo a échoué pour 2 des 8
+fichiers de contours : le déploiement a abouti, mais en 11 minutes et avec
+l'instantané de secours, alors que toutes les ventes avaient été téléchargées.
+C'est ce qui nous a conduits à rendre les contours non bloquants et à limiter
+leur délai d'attente à 60 secondes.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L L@{}}
+\toprule
+Situation provoquée & Comportement \\
+\midrule
+Docker absent ou arrêté & Bascule en mode local, avec un message. \\
+Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
+Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
+Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
+API des contours en panne & Ventes à jour, derniers contours connus. \\
+Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
+Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
+Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
+\bottomrule
+\end{tabularx}
+\caption{Cas limites testés.}
+\label{tab:cas}
+\end{table}
+
+% =============================================================================
+\section{Réseau et permissions}
+% =============================================================================
+
+\textbf{Réseau.} Par défaut, le tableau de bord n'est joignable que depuis
+la machine qui l'héberge (\code{127.0.0.1}). L'ouvrir au réseau demande une
+décision explicite : \code{ADRESSE_ECOUTE=0.0.0.0} dans \code{.env}, puis
+l'ouverture du port dans le pare-feu, décrite dans le README. Ce défaut
+évite aussi l'alerte du pare-feu de Windows au premier lancement. Dans le
+conteneur, Streamlit écoute nécessairement sur \code{0.0.0.0} ; c'est la
+publication du port par Docker qui décide de l'exposition réelle. Le port
+par défaut, 8501, est supérieur à 1024 : aucun droit d'administrateur n'est
+requis.
+
+\textbf{Permissions.} Nous appliquons le principe du moindre privilège. Les
+scripts sont enregistrés dans Git avec le mode 755, ce qu'un test vérifie ;
+aucun fichier n'est en 777. Dans l'image, le code appartient à \code{root} et
+l'application, qui tourne sous un autre utilisateur, ne peut que le lire. Le
+fichier \code{.env} est lu ligne par ligne et jamais exécuté : la commande
+habituelle \code{source .env} lancerait n'importe quelle instruction écrite
+dedans. Aucun secret n'est nécessaire, les sources étant publiques.
+
+% =============================================================================
+\section{Qualité, intégration continue et mise en ligne}
+\label{sec:ci}
+% =============================================================================
+
+\textbf{Tests.} Les 82 tests couvrent les règles de nettoyage (sur des ventes
+fabriquées), les calculs, le contrat de données, les six pages de
+l'application et les scripts Bash. L'extraction est testée contre un faux
+serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
+cas que nous n'avions pas prévu : un fichier source aux fins de ligne Windows
+faisait échouer le contrôle des colonnes.
+
+\textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le test de
+l'évaluateur sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
+principale preuve de portabilité : nous ne possédons qu'un Mac.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l L r@{}}
+\toprule
+Tâche & Contenu & Durée \\
+\midrule
+Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 45 s \\
+Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 73 s \\
+Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 44 s \\
+Déploiement local, macOS & idem & 60 s \\
+Déploiement local, Windows & idem, dans Git Bash & 98 s \\
+\bottomrule
+\end{tabularx}
+\caption{Les cinq tâches de l'intégration continue, toutes réussies
+(exécution du 16 novembre 2026, périmètre réduit à un département et une année).}
+\label{tab:ci}
+\end{table}
+
+\textbf{Gestion des versions.} Le dépôt suit GitFlow : \code{main} est la
+version livrable, celle que l'on clone ; \code{develop} intègre les
+fonctionnalités ; chaque fonctionnalité a sa branche et sa pull request.
+Une limite, que nous signalons : les pull requests de cette première version
+ont été fusionnées sans relecture par un pair.
+
+\textbf{Mise en ligne.} Le fichier \code{render.yaml} décrit le service
+Render en code : image construite avec le \code{Dockerfile} du dépôt, test de
+santé, et mise en ligne de \code{main} seulement après la réussite de
+l'intégration continue. Render n'est pas un serveur d'entreprise au sens
+strict de la consigne ; nous le traitons comme une démonstration, le
+livrable restant \code{./deploy.sh}. À la date de ce rapport, la
+configuration est prête mais le service n'est pas encore créé.
+
+% =============================================================================
+\section{Limites et suites}
+% =============================================================================
+
+\begin{itemize}
+  \item \textbf{L'image pèse 929~Mo}, pour l'essentiel des bibliothèques de
+        calcul. Une image séparée pour le pipeline allégerait celle du
+        tableau de bord.
+  \item \textbf{La démonstration en ligne sert l'instantané} : le pipeline
+        n'y tourne pas, faute de mémoire sur l'offre gratuite.
+  \item \textbf{Les données ont leurs angles morts} : ni l'état du bien, ni
+        l'étage, ni les ventes sur plan ; et les derniers mois sont
+        incomplets, les ventes étant publiées avec retard.
+  \item \textbf{Portabilité vérifiée sur les systèmes de GitHub}, pas sur une
+        distribution Red Hat avec SELinux, pour laquelle le volume nommé est
+        pourtant conçu.
+\end{itemize}
+
+Ce projet nous a surtout appris que la robustesse ne se décrète pas : chaque
+défaut corrigé l'a été parce qu'un essai ou un test l'avait fait apparaître.
+Écrire un script qui fonctionne sur sa propre machine prend une heure ; le
+rendre indifférent à la machine, au réseau et à l'état laissé par
+l'exécution précédente a occupé la plus grande partie du travail.
+
+% =============================================================================
+% ANNEXES (hors décompte des huit pages)
+% =============================================================================
+\clearpage
+\appendix
+\section*{Annexes}
+\addcontentsline{toc}{section}{Annexes}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+
+\subsection{Bilan du nettoyage}
+\label{ann:nettoyage}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{0.92\linewidth}{@{}L r r@{}}
+\toprule
+Après la règle & Lignes restantes & Part \\
+\midrule
+Lignes brutes téléchargées & 2\,433\,220 & 100,0 \% \\
+Ventes classiques (hors échanges, adjudications, ventes sur plan) & 2\,125\,296 & 87,3 \% \\
+Locaux distincts (maisons, appartements, locaux professionnels) & 889\,855 & 36,6 \% \\
+Ventes portant sur un seul logement & 685\,715 & 28,2 \% \\
+Prix, surface, commune et date renseignés & 685\,446 & 28,2 \% \\
+Surface entre 9 et 500 m², prix entre 10\,000 € et 20 M€ & 680\,238 & 28,0 \% \\
+Prix au m² entre 500 et 30\,000 € & 677\,665 & 27,9 \% \\
+\bottomrule
+\end{tabularx}
+\caption{Lignes restantes après chaque règle, Île-de-France, 2021 à 2025.}
+\end{table}
+
+\subsection{Quelques résultats}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Territoire & Ventes & Prix médian au m² & Surface médiane \\
+\midrule
+Paris (75) & 145\,470 & 10\,306 € & 43 m² \\
+Hauts-de-Seine (92) & 92\,179 & 6\,912 € & 60 m² \\
+Val-de-Marne (94) & 71\,051 & 5\,000 € & 62 m² \\
+Seine-Saint-Denis (93) & 66\,065 & 4\,017 € & 61 m² \\
+Yvelines (78) & 81\,727 & 3\,957 € & 77 m² \\
+Val-d'Oise (95) & 64\,166 & 3\,483 € & 72 m² \\
+Essonne (91) & 72\,739 & 3\,271 € & 74 m² \\
+Seine-et-Marne (77) & 84\,268 & 3\,112 € & 80 m² \\
+\midrule
+Île-de-France & 677\,665 & 4\,693 € & 64 m² \\
+\bottomrule
+\end{tabular}
+\caption{Appartements et maisons, 2021 à 2025. Zone la plus chère : Paris 6\textsuperscript{e}
+(14\,683 €/m²) ; la moins chère parmi celles comptant au moins 30 ventes :
+Beaumont-du-Gâtinais (1\,309 €/m²).}
+\end{table}
+
+\subsection{Commandes utiles}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+Commande & Effet \\
+\midrule
+\code{./deploy.sh} & Déploie avec Docker s'il est disponible, sinon en local. \\
+\code{./deploy.sh docker} \,/\, \code{local} & Force un mode. \\
+\code{./deploy.sh --port 9000} & Change le port. \\
+\code{./deploy.sh --sans-pipeline} & Démarre sans télécharger les données. \\
+\code{./deploy.sh stop} \,/\, \code{status} \,/\, \code{logs} & Arrête, interroge, affiche les journaux. \\
+\code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
+\code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
+\code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
+\code{pytest} & Lance les 82 tests. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+\subsection{Du cours au projet}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l L L@{}}
+\toprule
+Chapitre & Notion du cours & Usage dans le projet \\
+\midrule
+1 & Architecture applicative & Les quatre étapes du pipeline \\
+1 & Portabilité du déploiement local & Docker par défaut, mode local en repli \\
+2 & Utilisateurs, \code{root}, droits \code{rwx} & Conteneur sans \code{root}, scripts en 755 \\
+2 & Réseau, ports & Adresse d'écoute, publication du port \\
+2 & \code{curl} & Extraction, test de santé \\
+2 & Variables, arguments, code retour & Fichier \code{.env}, options, connecteurs \\
+2 & \code{if}, \code{case}, boucles, fonctions, \code{source} & \code{deploy.sh}, \code{scripts/lib.sh} \\
+3 & Tests sur fichiers, redirections, \code{awk} & Validation des téléchargements, journaux, manifeste \\
+3 & Environnement virtuel & Mode local de \code{deploy.sh} \\
+3 & Agilité : pitch, récits, MVP & Feuille de route \\
+3 & GitFlow, pull requests & Branches \code{main}, \code{develop}, \code{feature/*} \\
+3 & Dockerfile, image, conteneur & \code{Dockerfile}, \code{docker-compose.yml} \\
+\bottomrule
+\end{tabularx}
+\caption{Correspondance détaillée, page par page, dans \code{docs/feuille_de_route.md}.}
+\end{table}
+
+\subsection{Autres pages du tableau de bord}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\linewidth]{../images/vue_ensemble.png}
+\caption{La page \og Vue d'ensemble \fg{}.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\linewidth]{../images/classements.png}
+\caption{La page \og Classements \fg{}.}
+\end{figure}
+
+\end{document}
