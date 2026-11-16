@@ -1,0 +1,57 @@
+# =============================================================================
+# Lancement du dashboard avec Docker Compose (utilisé par ./deploy.sh docker).
+#
+#   docker compose up -d --build                       # dashboard
+#   docker compose --profile outils run --rm pipeline  # pipeline de données
+#   docker compose down                                # arrêt
+#
+# Les variables viennent du fichier .env (voir .env.example).
+# =============================================================================
+name: immo-dashboard
+
+services:
+  app:
+    build: .
+    image: immo-dashboard:local
+    restart: unless-stopped
+    # adresse de la machine : port de la machine -> port du conteneur.
+    # 127.0.0.1 = accessible seulement depuis cette machine (défaut prudent) ;
+    # 0.0.0.0   = accessible depuis le réseau (serveur).
+    ports:
+      - "${ADRESSE_ECOUTE:-127.0.0.1}:${PORT:-8501}:8501"
+    environment:
+      PORT: "8501"
+    volumes:
+      # Le dashboard lit les données du pipeline, sans pouvoir les modifier.
+      - donnees:/donnees:ro
+    # Durcissement : système de fichiers en lecture seule, aucun privilège.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  pipeline:
+    # Même image, autre commande. Le profil « outils » évite que le pipeline
+    # démarre avec un simple « docker compose up ».
+    build: .
+    image: immo-dashboard:local
+    profiles: ["outils"]
+    command: ["pipeline"]
+    environment:
+      DEPARTEMENTS: "${DEPARTEMENTS:-75,77,78,91,92,93,94,95}"
+      ANNEES: "${ANNEES:-2021,2022,2023,2024,2025}"
+    volumes:
+      - donnees:/donnees
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # Volume géré par Docker plutôt que dossier de la machine monté dans le
+  # conteneur : pas de conflit de propriétaire des fichiers sous Linux, pas
+  # de blocage SELinux sur Red Hat/CentOS, même comportement partout.
+  donnees:
