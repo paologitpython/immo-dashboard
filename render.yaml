@@ -1,0 +1,27 @@
+# =============================================================================
+# Déploiement sur Render, décrit en code (« Blueprint »).
+#
+# Render lit ce fichier, construit l'image avec le Dockerfile du dépôt et
+# la met en ligne. Aucun réglage manuel dans l'interface : le serveur se
+# reconstruit à l'identique à partir du dépôt.
+#
+# Mise en service (une seule fois) : sur dashboard.render.com, « New »,
+# puis « Blueprint », puis choisir ce dépôt.
+# =============================================================================
+services:
+  - type: web
+    name: immo-dashboard
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Render interroge cette route : le service n'est déclaré « en ligne »
+    # que si le dashboard répond réellement.
+    healthCheckPath: /_stcore/health
+    # Mise en ligne automatique de main, mais seulement après la réussite
+    # des contrôles GitHub Actions (.github/workflows/ci.yml).
+    autoDeployTrigger: checksPass
+    # Render fournit le port d'écoute par la variable PORT : le conteneur
+    # la lit dans scripts/entrypoint.sh. Aucun secret n'est nécessaire.

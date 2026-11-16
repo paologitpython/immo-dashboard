@@ -1,0 +1,55 @@
+# =============================================================================
+# Surveillance des sources : une fois par mois, le pipeline COMPLET (toute
+# l'Île-de-France, cinq années) est exécuté contre les vrais services.
+#
+# But : être prévenu si data.gouv.fr ou l'API Géo changent d'adresse ou de
+# format, avant qu'un utilisateur ne le découvre. Les données calculées sont
+# publiées en pièce jointe de l'exécution ; un humain décide ensuite de
+# mettre à jour l'instantané versionné (scripts/maj_instantane.sh).
+# =============================================================================
+name: Surveillance des sources
+
+on:
+  schedule:
+    - cron: "0 6 3 * *"   # le 3 de chaque mois à 6 h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline-complet:
+    name: Pipeline complet sur les vraies sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Exécuter le pipeline complet
+        run: ./pipeline/run_pipeline.sh --force
+
+      - name: Résumer les données produites
+        run: |
+          {
+            echo "### Données produites"
+            echo '```json'
+            cat data/final/metadonnees.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier les données finales
+        uses: actions/upload-artifact@v4
+        with:
+          name: donnees-finales
+          path: data/final
+          retention-days: 30
