@@ -1,0 +1,34 @@
+# --- Environnement Python -----------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# --- Configuration propre à chaque machine (jamais versionnée) ---------------
+.env
+
+# --- Données recalculables par le pipeline ------------------------------------
+# Seul data/secours (instantané de quelques Mo) est versionné.
+data/raw/
+data/clean/
+data/final/
+data/*.partiel/
+
+# --- Fichiers d'exécution -----------------------------------------------------
+logs/
+.run/
+
+# --- Compilation du rapport LaTeX (le PDF final, lui, est versionné) ----------
+docs/rapport/*.aux
+docs/rapport/*.log
+docs/rapport/*.out
+docs/rapport/*.toc
+docs/rapport/*.synctex.gz
+
+# --- Système et éditeurs ------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/

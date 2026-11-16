@@ -1,0 +1,23 @@
+# Fins de ligne : un script Bash enregistré avec des fins de ligne Windows
+# (CRLF) ne s'exécute plus (« bad interpreter », « $'\r': command not found »).
+# Git impose donc LF pour ces fichiers sur toutes les machines, y compris
+# quand le dépôt est cloné sous Windows.
+* text=auto
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+.dockerignore   text eol=lf
+.env.example    text eol=lf
+*.py            text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.toml          text eol=lf
+*.txt           text eol=lf
+*.md            text eol=lf
+*.tex           text eol=lf
+*.geojson       text eol=lf
+*.json          text eol=lf
+
+# Fichiers binaires : jamais de conversion ni de comparaison ligne à ligne.
+*.parquet       binary
+*.png           binary
+*.pdf           binary
