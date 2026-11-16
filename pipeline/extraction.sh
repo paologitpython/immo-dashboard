@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Étape 1 du pipeline : EXTRACTION (source de données -> données brutes)
+#
+# Télécharge avec curl :
+#   - les ventes immobilières DVF géolocalisées (data.gouv.fr), un fichier
+#     CSV compressé par département et par année ;
+#   - les contours des communes et des arrondissements de Paris (API Géo).
+#
+# Pourquoi en Bash ? Cette étape ne calcule rien : elle télécharge, réessaie,
+# vérifie qu'un fichier existe et qu'il est intact. C'est le terrain du shell
+# (curl, gzip, tests sur fichiers), sans dépendance Python à installer.
+#
+# Contrat avec l'étape suivante :
+#   - sortie : <données>/raw/dvf/dvf_<année>_<département>.csv.gz
+#              <données>/raw/contours/contours_<département>.geojson
+#              <données>/raw/manifeste.csv (inventaire des fichiers)
+#   - code retour 0 seulement si TOUS les fichiers attendus sont présents
+#     et valides ; sinon code 1, et l'orchestrateur s'arrête.
+# =============================================================================
+set -euo pipefail
+
+RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "${RACINE}/scripts/lib.sh"
+
+# --- Paramètres (surchargeables par l'environnement ou le fichier .env) -------
+charger_env "${RACINE}/.env"
+
+DEPARTEMENTS="${DEPARTEMENTS:-75,77,78,91,92,93,94,95}"
+ANNEES="${ANNEES:-2021,2022,2023,2024,2025}"
+DOSSIER_DONNEES="${IMMO_DATA_DIR:-${RACINE}/data}"
+URL_DVF="${URL_DVF:-https://files.data.gouv.fr/geo-dvf/latest/csv}"
+URL_API_GEO="${URL_API_GEO:-https://geo.api.gouv.fr}"
+
+DOSSIER_BRUT="${DOSSIER_DONNEES}/raw"
+MANIFESTE="${DOSSIER_BRUT}/manifeste.csv"
+
+# Colonnes que l'étape de nettoyage lit (COLONNES_LUES dans nettoyage.py) :
+# si l'une manque, le fichier est rejeté ici plutôt que de faire planter
+# Python plus loin. Un test vérifie que les deux listes restent identiques.
+COLONNES_ATTENDUES="id_mutation date_mutation nature_mutation valeur_fonciere adresse_numero adresse_nom_voie code_postal code_commune nom_commune code_departement lot1_numero code_type_local surface_reelle_bati nombre_pieces_principales longitude latitude"
+
+FORCER=0
+
+afficher_aide() {
+    cat <<AIDE
+Usage : pipeline/extraction.sh [--force] [--help]
+
+Télécharge les données brutes (ventes DVF et contours géographiques).
+
+Options :
+  --force   retélécharge même les fichiers déjà présents et valides
+  --help    affiche cette aide
+
+Variables d'environnement (ou fichier .env) :
+  DEPARTEMENTS   départements, séparés par des virgules  (${DEPARTEMENTS})
+  ANNEES         années, séparées par des virgules        (${ANNEES})
+  IMMO_DATA_DIR  dossier des données                      (${DOSSIER_DONNEES})
+AIDE
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force)   FORCER=1 ;;
+        -h|--help) afficher_aide; exit 0 ;;
+        *)         afficher_aide >&2; abandonner "Option inconnue : $1" 2 ;;
+    esac
+    shift
+done
+
+# --- Fonctions ----------------------------------------------------------------
+
+# telecharger <url> <destination>
+# Écrit d'abord dans un fichier « .partiel », renommé seulement si le
+# téléchargement réussit : une coupure réseau ne laisse jamais un fichier
+# tronqué à la place du bon.
+telecharger() {
+    local url="$1"
+    local destination="$2"
+    local partiel="${destination}.partiel"
+
+    if curl --fail --location --silent --show-error \
+            --retry 3 --retry-delay 2 \
+            --connect-timeout 15 --max-time 600 \
+            --output "$partiel" "$url"; then
+        mv "$partiel" "$destination"
+        return 0
+    fi
+    rm -f "$partiel"
+    return 1
+}
+
+# dvf_est_valide <fichier> : non vide, archive gzip intacte, colonnes présentes.
+dvf_est_valide() {
+    local fichier="$1"
+    local entete colonne
+
+    [[ -s "$fichier" ]] || return 1
+    gzip -t "$fichier" 2>/dev/null || return 1
+
+    # « head » ferme le tube après une ligne : gzip reçoit alors un signal
+    # d'arrêt, ce qui est normal ; « || true » évite que pipefail y voie
+    # une erreur.
+    entete="$(gzip -dc "$fichier" 2>/dev/null | head -n 1 || true)"
+    # Un fichier produit sous Windows termine ses lignes par un retour
+    # chariot : sans ce retrait, la dernière colonne ne serait pas reconnue.
+    entete="${entete%$'\r'}"
+    for colonne in $COLONNES_ATTENDUES; do
+        case ",${entete}," in
+            *",${colonne},"*) ;;
+            *) log_alerte "Colonne absente dans $(basename "$fichier") : ${colonne}"
+               return 1 ;;
+        esac
+    done
+    return 0
+}
+
+# contours_valides <fichier> : non vide et au format GeoJSON attendu.
+contours_valides() {
+    local fichier="$1"
+    [[ -s "$fichier" ]] || return 1
+    grep -q '"FeatureCollection"' "$fichier" || return 1
+    grep -q '"coordinates"' "$fichier" || return 1
+}
+
+# recuperer <type : dvf|contours> <url> <destination>
+# Réutilise le fichier local s'il est valide, sinon le télécharge et le
+# vérifie. Affiche « cache » ou « telecharge » ; code retour 1 en cas d'échec.
+recuperer() {
+    local type="$1" url="$2" destination="$3"
+    local verifier="dvf_est_valide"
+    [[ "$type" == "contours" ]] && verifier="contours_valides"
+
+    if [[ "$FORCER" -eq 0 ]] && "$verifier" "$destination"; then
+        echo "cache"
+        return 0
+    fi
+    if telecharger "$url" "$destination" && "$verifier" "$destination"; then
+        echo "telecharge"
+        return 0
+    fi
+    # Échec : on ne supprime le fichier local que s'il est invalide. Un
+    # ancien fichier intact (cas de --force sans réseau) est conservé.
+    "$verifier" "$destination" || rm -f "$destination"
+    return 1
+}
+
+# --- Programme principal ------------------------------------------------------
+
+exiger_commande curl "Installez curl (il est fourni avec Git Bash, macOS et la plupart des Linux)."
+exiger_commande gzip "Installez gzip."
+
+mkdir -p "${DOSSIER_BRUT}/dvf" "${DOSSIER_BRUT}/contours"
+
+log_info "Extraction vers ${DOSSIER_BRUT}"
+log_info "Départements : ${DEPARTEMENTS} | années : ${ANNEES}"
+
+# Les listes « 75,77,78 » deviennent « 75 77 78 » pour les boucles for.
+liste_departements="$(echo "$DEPARTEMENTS" | tr ',' ' ')"
+liste_annees="$(echo "$ANNEES" | tr ',' ' ')"
+
+date_extraction="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+manifeste_temporaire="${MANIFESTE}.partiel"
+echo "fichier,type,source,octets,lignes,sha256,statut,date_extraction" > "$manifeste_temporaire"
+
+nb_ok=0
+nb_echecs=0
+
+# 1) Ventes DVF : un fichier par année et par département.
+for annee in $liste_annees; do
+    for departement in $liste_departements; do
+        url="${URL_DVF}/${annee}/departements/${departement}.csv.gz"
+        fichier="${DOSSIER_BRUT}/dvf/dvf_${annee}_${departement}.csv.gz"
+
+        if statut="$(recuperer dvf "$url" "$fichier")"; then
+            # Nombre de ventes brutes : toutes les lignes sauf l'en-tête.
+            lignes="$(gzip -dc "$fichier" | wc -l | tr -d '[:space:]')"
+            lignes=$(( lignes - 1 ))
+            echo "dvf/$(basename "$fichier"),dvf,${url},$(taille_fichier "$fichier"),${lignes},$(empreinte_sha256 "$fichier"),${statut},${date_extraction}" >> "$manifeste_temporaire"
+            log_ok "DVF ${annee} / ${departement} : ${lignes} lignes (${statut})"
+            nb_ok=$(( nb_ok + 1 ))
+        else
+            log_erreur "DVF ${annee} / ${departement} : échec (${url})"
+            nb_echecs=$(( nb_echecs + 1 ))
+        fi
+    done
+done
+
+# 2) Contours géographiques : les communes de chaque département, et pour
+#    Paris les 20 arrondissements (DVF y range les ventes par arrondissement).
+for departement in $liste_departements; do
+    if [[ "$departement" == "75" ]]; then
+        url="${URL_API_GEO}/communes?type=arrondissement-municipal&codeDepartement=75&format=geojson&geometry=contour&fields=nom,code,population"
+    else
+        url="${URL_API_GEO}/departements/${departement}/communes?format=geojson&geometry=contour&fields=nom,code,population"
+    fi
+    fichier="${DOSSIER_BRUT}/contours/contours_${departement}.geojson"
+
+    if statut="$(recuperer contours "$url" "$fichier")"; then
+        # Une zone = une occurrence de « "code": » dans le GeoJSON.
+        zones="$(grep -o '"code":' "$fichier" | wc -l | tr -d '[:space:]')"
+        echo "contours/$(basename "$fichier"),contours,\"${url}\",$(taille_fichier "$fichier"),${zones},$(empreinte_sha256 "$fichier"),${statut},${date_extraction}" >> "$manifeste_temporaire"
+        log_ok "Contours ${departement} : ${zones} zones (${statut})"
+        nb_ok=$(( nb_ok + 1 ))
+    else
+        log_erreur "Contours ${departement} : échec (${url})"
+        nb_echecs=$(( nb_echecs + 1 ))
+    fi
+done
+
+mv "$manifeste_temporaire" "$MANIFESTE"
+
+# Bilan : awk additionne la colonne « lignes » des fichiers DVF du manifeste.
+total_lignes="$(awk -F',' '$2 == "dvf" { somme += $5 } END { print somme + 0 }' "$MANIFESTE")"
+log_info "Bilan : ${nb_ok} fichiers valides, ${nb_echecs} échecs, ${total_lignes} lignes DVF brutes"
+log_info "Manifeste : ${MANIFESTE}"
+
+if [[ "$nb_echecs" -gt 0 ]]; then
+    abandonner "Extraction incomplète : ${nb_echecs} fichier(s) manquant(s)." 1
+fi
+log_ok "Extraction terminée."
