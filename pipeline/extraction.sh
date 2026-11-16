@@ -15,8 +15,11 @@
 #   - sortie : <données>/raw/dvf/dvf_<année>_<département>.csv.gz
 #              <données>/raw/contours/contours_<département>.geojson
 #              <données>/raw/manifeste.csv (inventaire des fichiers)
-#   - code retour 0 seulement si TOUS les fichiers attendus sont présents
-#     et valides ; sinon code 1, et l'orchestrateur s'arrête.
+#   - les ventes sont indispensables : code retour 1 si un seul fichier DVF
+#     manque ou est invalide, et l'orchestrateur s'arrête ;
+#   - les contours changent très rarement : s'ils sont indisponibles,
+#     l'étape réussit quand même (avec une alerte) et la transformation
+#     reprend les derniers contours connus, fournis avec le dépôt.
 # =============================================================================
 set -euo pipefail
 
@@ -32,6 +35,12 @@ ANNEES="${ANNEES:-2021,2022,2023,2024,2025}"
 DOSSIER_DONNEES="${IMMO_DATA_DIR:-${RACINE}/data}"
 URL_DVF="${URL_DVF:-https://files.data.gouv.fr/geo-dvf/latest/csv}"
 URL_API_GEO="${URL_API_GEO:-https://geo.api.gouv.fr}"
+
+# Durée maximale d'un téléchargement, en secondes. Les fichiers de ventes
+# sont gros ; l'API Géo répond en quelques secondes ou pas du tout, et il
+# est inutile de l'attendre longtemps puisqu'un repli existe.
+DELAI_DVF="${DELAI_DVF:-600}"
+DELAI_CONTOURS="${DELAI_CONTOURS:-60}"
 
 DOSSIER_BRUT="${DOSSIER_DONNEES}/raw"
 MANIFESTE="${DOSSIER_BRUT}/manifeste.csv"
@@ -71,18 +80,19 @@ done
 
 # --- Fonctions ----------------------------------------------------------------
 
-# telecharger <url> <destination>
+# telecharger <url> <destination> <durée maximale en secondes>
 # Écrit d'abord dans un fichier « .partiel », renommé seulement si le
 # téléchargement réussit : une coupure réseau ne laisse jamais un fichier
 # tronqué à la place du bon.
 telecharger() {
     local url="$1"
     local destination="$2"
+    local delai="$3"
     local partiel="${destination}.partiel"
 
     if curl --fail --location --silent --show-error \
-            --retry 3 --retry-delay 2 \
-            --connect-timeout 15 --max-time 600 \
+            --retry 2 --retry-delay 2 \
+            --connect-timeout 15 --max-time "$delai" \
             --output "$partiel" "$url"; then
         mv "$partiel" "$destination"
         return 0
@@ -129,14 +139,17 @@ contours_valides() {
 # vérifie. Affiche « cache » ou « telecharge » ; code retour 1 en cas d'échec.
 recuperer() {
     local type="$1" url="$2" destination="$3"
-    local verifier="dvf_est_valide"
-    [[ "$type" == "contours" ]] && verifier="contours_valides"
+    local verifier="dvf_est_valide" delai="$DELAI_DVF"
+    if [[ "$type" == "contours" ]]; then
+        verifier="contours_valides"
+        delai="$DELAI_CONTOURS"
+    fi
 
     if [[ "$FORCER" -eq 0 ]] && "$verifier" "$destination"; then
         echo "cache"
         return 0
     fi
-    if telecharger "$url" "$destination" && "$verifier" "$destination"; then
+    if telecharger "$url" "$destination" "$delai" && "$verifier" "$destination"; then
         echo "telecharge"
         return 0
     fi
@@ -165,7 +178,8 @@ manifeste_temporaire="${MANIFESTE}.partiel"
 echo "fichier,type,source,octets,lignes,sha256,statut,date_extraction" > "$manifeste_temporaire"
 
 nb_ok=0
-nb_echecs=0
+nb_echecs=0               # fichiers de ventes manquants : bloquant
+nb_contours_manquants=0   # contours manquants : non bloquant
 
 # 1) Ventes DVF : un fichier par année et par département.
 for annee in $liste_annees; do
@@ -204,8 +218,8 @@ for departement in $liste_departements; do
         log_ok "Contours ${departement} : ${zones} zones (${statut})"
         nb_ok=$(( nb_ok + 1 ))
     else
-        log_erreur "Contours ${departement} : échec (${url})"
-        nb_echecs=$(( nb_echecs + 1 ))
+        log_alerte "Contours ${departement} : indisponibles (${url})"
+        nb_contours_manquants=$(( nb_contours_manquants + 1 ))
     fi
 done
 
@@ -217,6 +231,9 @@ log_info "Bilan : ${nb_ok} fichiers valides, ${nb_echecs} échecs, ${total_ligne
 log_info "Manifeste : ${MANIFESTE}"
 
 if [[ "$nb_echecs" -gt 0 ]]; then
-    abandonner "Extraction incomplète : ${nb_echecs} fichier(s) manquant(s)." 1
+    abandonner "Extraction incomplète : ${nb_echecs} fichier(s) de ventes manquant(s)." 1
+fi
+if [[ "$nb_contours_manquants" -gt 0 ]]; then
+    log_alerte "${nb_contours_manquants} fichier(s) de contours indisponible(s) : la transformation reprendra les derniers contours connus."
 fi
 log_ok "Extraction terminée."

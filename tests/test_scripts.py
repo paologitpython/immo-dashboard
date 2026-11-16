@@ -258,7 +258,37 @@ def test_extraction_rejette_un_fichier_sans_les_colonnes_attendues(tmp_path: Pat
     assert not (tmp_path / "data" / "raw" / "dvf" / "dvf_2025_93.csv.gz").exists()
 
 
+def test_extraction_reussit_meme_si_les_contours_sont_indisponibles(
+    tmp_path: Path, serveur
+) -> None:
+    """Les ventes sont indispensables, les contours non : un repli existe."""
+    _, port = serveur
+    env = environnement_extraction(tmp_path, port, "94")
+    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 0, resultat.stderr
+    assert "Contours 94 : indisponibles" in resultat.stderr
+    assert {ligne["type"] for ligne in lire_manifeste(tmp_path)} == {"dvf"}
+    assert not (tmp_path / "data" / "raw" / "contours" / "contours_94.geojson").exists()
+
+
 # --- Orchestrateur ----------------------------------------------------------------
+
+
+def test_pipeline_aboutit_quand_l_api_des_contours_est_en_panne(tmp_path: Path, serveur) -> None:
+    _, port = serveur
+    env = {**environnement_extraction(tmp_path, port, "94"), "PYTHON": sys.executable}
+    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+
+    resultat = bash("pipeline/run_pipeline.sh", env=env)
+    assert resultat.returncode == 0, resultat.stdout + resultat.stderr
+    meta = json.loads(
+        (tmp_path / "data" / "final" / "metadonnees.json").read_text(encoding="utf-8")
+    )
+    # Les contours du Val-de-Marne viennent de l'instantané fourni avec le dépôt.
+    assert meta["volumes"]["departements_aux_contours_repris"] == ["94"]
+    assert meta["volumes"]["zones_sans_contour"] == 0
 
 
 def test_pipeline_complet_de_bout_en_bout(tmp_path: Path, serveur) -> None:

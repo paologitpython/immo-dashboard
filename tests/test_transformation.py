@@ -82,6 +82,47 @@ def test_pipeline_python_complet_respecte_le_contrat(dossier_donnees) -> None:
     assert not config.DOSSIER_FINAL.with_name("final.partiel").exists()
 
 
+def test_contours_manquants_repris_de_l_instantane(dossier_donnees) -> None:
+    # L'API Géo n'a pas répondu pour Paris : pas de fichier de contours brut.
+    (config.DOSSIER_BRUT / "contours" / "contours_75.geojson").unlink()
+    assert nettoyage.main() == 0
+    assert transformation.main() == 0
+
+    zones = pd.read_parquet(config.DOSSIER_FINAL / "zones.parquet").set_index("code_zone")
+    assert zones.loc["75111", "a_un_contour"]  # repris de data/secours
+    assert zones.loc["94080", "a_un_contour"]  # téléchargé normalement
+
+    contours = json.loads(
+        (config.DOSSIER_FINAL / contrat.FICHIER_CONTOURS).read_text(encoding="utf-8")
+    )
+    identifiants = [entite["id"] for entite in contours["features"]]
+    assert "75111" in identifiants and "94080" in identifiants
+    assert len(identifiants) == len(set(identifiants))
+
+    meta = json.loads(
+        (config.DOSSIER_FINAL / contrat.FICHIER_METADONNEES).read_text(encoding="utf-8")
+    )
+    assert meta["volumes"]["departements_aux_contours_repris"] == ["75"]
+
+
+def test_sans_aucun_contour_les_zones_restent_dans_les_classements(
+    dossier_donnees, tmp_path, monkeypatch
+) -> None:
+    # Ni contours téléchargés, ni instantané : la carte sera vide, mais le
+    # pipeline aboutit et les zones gardent leurs indicateurs.
+    for fichier in (config.DOSSIER_BRUT / "contours").glob("*.geojson"):
+        fichier.unlink()
+    monkeypatch.setattr(config, "DOSSIER_SECOURS", tmp_path / "pas-d-instantane")
+    assert nettoyage.main() == 0
+    assert transformation.main() == 0
+
+    zones = pd.read_parquet(config.DOSSIER_FINAL / "zones.parquet")
+    assert set(zones["code_zone"]) == {"94080", "75111"}
+    assert not zones["a_un_contour"].any()
+    assert zones["nom_zone"].notna().all()
+    assert contrat.verifier_dossier(config.DOSSIER_FINAL) == []
+
+
 def test_sans_donnees_nettoyees_le_code_retour_est_1(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(config, "FICHIER_VENTES", tmp_path / "absent.parquet")
     assert transformation.main() == 1

@@ -158,6 +158,10 @@ flowchart LR
 - **Des écritures atomiques.** Chaque étape écrit dans un fichier ou un
   dossier provisoire, renommé seulement en cas de succès : une étape
   interrompue ne laisse jamais de données à moitié écrites.
+- **Indispensable ou non.** Sans les ventes, rien à calculer : un fichier DVF
+  manquant arrête le pipeline. Les contours des communes, eux, changent très
+  rarement : si l'API Géo ne répond pas, l'extraction le signale et la
+  transformation reprend les derniers contours connus, fournis avec le dépôt.
 - **Un contrat de données.** [pipeline/contrat.py](pipeline/contrat.py) liste
   les fichiers et les colonnes attendus par le dashboard. Le pipeline refuse
   de publier un résultat incomplet.
@@ -237,7 +241,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 78 tests
+pytest                                             # 82 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -298,7 +302,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    78 tests automatiques
+├── tests/                    82 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
@@ -321,6 +325,7 @@ immo-dashboard/
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
+| « Contours … indisponibles » | L'API Géo ne répond pas | Rien à faire : les ventes sont à jour, la carte utilise les derniers contours connus |
 | La page ne s'ouvre pas depuis une autre machine | Écoute limitée à `127.0.0.1`, ou pare-feu | Voir [Réseau et permissions](#réseau-et-permissions) |
 | Le dashboard affiche d'anciennes données | Pipeline non relancé | `./deploy.sh` (sans `--sans-pipeline`) |
 
