@@ -141,11 +141,16 @@ jobs:
           bash scripts/healthcheck.sh 8501
           curl --fail --silent --show-error http://127.0.0.1:8501/ | grep --quiet --ignore-case "streamlit"
 
-      - name: Vérifier que le pipeline a produit des données fraîches
+      # Informatif : la réussite du déploiement ne doit pas dépendre de la
+      # disponibilité de data.gouv.fr ou de l'API Géo au moment du test.
+      - name: Indiquer la source des données affichées
         run: |
-          test -s data/final/metadonnees.json
-          test -s data/raw/manifeste.csv
-          cat data/raw/manifeste.csv
+          if [ -s data/final/metadonnees.json ]; then
+            echo "Données fraîches calculées par le pipeline :"
+            cat data/raw/manifeste.csv
+          else
+            echo "::warning::Sources indisponibles : le dashboard sert l'instantané de secours."
+          fi
 
       - name: Redéployer par-dessus puis arrêter
         run: |
