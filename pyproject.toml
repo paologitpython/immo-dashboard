@@ -1,0 +1,38 @@
+[project]
+name = "immo-dashboard"
+version = "1.0.0"
+description = "Dashboard des prix de l'immobilier en Île-de-France, avec son pipeline de données et son déploiement automatisé."
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+authors = [
+    { name = "Paolo SAKIR" },
+    { name = "Apollinaire Eyitayo Monteiro" },
+]
+# Les versions exactes installées sont figées dans requirements.txt.
+dependencies = [
+    "streamlit>=1.67,<2",
+    "pandas>=3.1,<4",
+    "numpy>=2.5,<3",
+    "pyarrow>=26,<27",
+    "plotly>=7.1,<8",
+    "shapely>=2.2,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2", "ruff>=0.17", "shellcheck-py>=0.11"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pipeline", "composants", "donnees", "formats", "graphiques"]
