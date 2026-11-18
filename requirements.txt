@@ -1,6 +1,6 @@
 # Dépendances d'exécution (pipeline et dashboard), versions figées :
 # le même code tourne avec les mêmes bibliothèques sur toutes les machines.
-# Python 3.11 à 3.14 requis (pandas 3 ne prend plus en charge les versions antérieures).
+# Python 3.12 à 3.14 requis (numpy 2.5 ne prend plus en charge les versions antérieures).
 streamlit==1.67.0
 pandas==3.1.1
 numpy==2.5.5

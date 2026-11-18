@@ -24,7 +24,7 @@ cd immo-dashboard
 
 Le script affiche l'adresse à ouvrir, par défaut <http://localhost:8501>.
 
-Il lui faut **soit Docker, soit Python 3.11 à 3.14**. Il choisit seul :
+Il lui faut **soit Docker, soit Python 3.12 à 3.14**. Il choisit seul :
 Docker s'il est installé et démarré, sinon un environnement virtuel Python.
 Le premier lancement prend quelques minutes (construction de l'image ou
 installation des bibliothèques, puis téléchargement des données).
@@ -65,9 +65,9 @@ Trois filtres communs à toutes les pages : territoire, type de bien, période.
 
 | Système | Mode Docker (recommandé) | Mode local |
 |---|---|---|
-| **Linux** | Docker Engine et le greffon Compose | Python 3.11 à 3.14, `python3-venv`, `curl` |
-| **macOS** | Docker Desktop, démarré | Python 3.11 à 3.14 (`brew install python@3.12`) |
-| **Windows** | Docker Desktop, démarré | Python 3.11 à 3.14 depuis python.org |
+| **Linux** | Docker Engine et le greffon Compose | Python 3.12 à 3.14, `python3-venv`, `curl` |
+| **macOS** | Docker Desktop, démarré | Python 3.12 à 3.14 (`brew install python@3.12`) |
+| **Windows** | Docker Desktop, démarré | Python 3.12 à 3.14 depuis python.org |
 
 Dans tous les cas : **Git** et **Bash**. Sous Windows, lancez les commandes
 dans **Git Bash** (installé avec Git) ou dans WSL, pas dans PowerShell.
@@ -321,7 +321,7 @@ immo-dashboard/
 | `$'\r': command not found` | Fins de ligne Windows | Clonez avec Git plutôt que de télécharger le ZIP |
 | « Docker est installé mais son service ne répond pas » | Docker Desktop n'est pas démarré | Démarrez-le, ou `./deploy.sh local` |
 | « Votre utilisateur n'a pas le droit de parler à Docker » | Utilisateur hors du groupe `docker` | `sudo usermod -aG docker "$USER"`, puis reconnectez-vous |
-| « Python 3.11 à 3.14 est introuvable » | Python absent, trop ancien ou trop récent | Installez Python 3.12, ou utilisez Docker |
+| « Python 3.12 à 3.14 est introuvable » | Python absent, trop ancien ou trop récent | Installez Python 3.12, ou utilisez Docker |
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
