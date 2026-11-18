@@ -82,7 +82,7 @@ def _pied_de_barre() -> None:
     if origine == donnees.ORIGINE_PIPELINE:
         st.caption(f"Données calculées par le pipeline le {date}.")
     else:
-        st.caption(f"Instantané de secours du {date} (le pipeline n'a pas été exécuté ici).")
+        st.caption(f"Instantané de secours du {date}")
     st.caption(f"Ventes jusqu'au {derniere_vente}. Source : DVF, data.gouv.fr.")
 
 

@@ -174,14 +174,14 @@ deployer_docker() {
 # --- Mode local ---------------------------------------------------------------
 
 version_python_acceptee() {
-    "$@" -c 'import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 14) else 1)' 2>/dev/null
+    "$@" -c 'import sys; sys.exit(0 if (3, 12) <= sys.version_info[:2] <= (3, 14) else 1)' 2>/dev/null
 }
 
-# Cherche un Python 3.11 à 3.14. Sous Windows, « python3 » n'existe pas
+# Cherche un Python 3.12 à 3.14. Sous Windows, « python3 » n'existe pas
 # toujours : on essaie aussi « python » et le lanceur « py -3 ».
 trouver_python() {
     local candidat
-    for candidat in python3.12 python3.13 python3.11 python3.14 python3 python; do
+    for candidat in python3.12 python3.13 python3.14 python3 python; do
         if commande_existe "$candidat" && version_python_acceptee "$candidat"; then
             PYTHON_SYSTEME=("$candidat")
             return 0
@@ -218,7 +218,7 @@ preparer_venv() {
     if activer_venv && version_python_acceptee python; then
         log_info "Environnement virtuel existant réutilisé (.venv)."
     else
-        trouver_python || abandonner "Python 3.11 à 3.14 est introuvable. Installez-le (https://www.python.org/downloads/) ou utilisez Docker : ./deploy.sh docker"
+        trouver_python || abandonner "Python 3.12 à 3.14 est introuvable. Installez-le (https://www.python.org/downloads/) ou utilisez Docker : ./deploy.sh docker"
         log_info "Création de l'environnement virtuel avec $("${PYTHON_SYSTEME[@]}" --version 2>&1)…"
         rm -rf "${RACINE}/.venv"
         "${PYTHON_SYSTEME[@]}" -m venv "${RACINE}/.venv" \
