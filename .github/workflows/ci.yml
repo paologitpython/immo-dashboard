@@ -79,7 +79,8 @@ jobs:
         run: |
           ./deploy.sh status
           bash scripts/healthcheck.sh 8501
-          curl --fail --silent --show-error http://127.0.0.1:8501/ | grep --quiet --ignore-case "streamlit"
+          page="$(curl --fail --silent --show-error http://127.0.0.1:8501/)"
+          grep --quiet --ignore-case "streamlit" <<< "$page"
 
       - name: Vérifier que le conteneur ne tourne pas en root
         run: |
@@ -139,7 +140,8 @@ jobs:
         run: |
           ./deploy.sh status
           bash scripts/healthcheck.sh 8501
-          curl --fail --silent --show-error http://127.0.0.1:8501/ | grep --quiet --ignore-case "streamlit"
+          page="$(curl --fail --silent --show-error http://127.0.0.1:8501/)"
+          grep --quiet --ignore-case "streamlit" <<< "$page"
 
       # Informatif : la réussite du déploiement ne doit pas dépendre de la
       # disponibilité de data.gouv.fr ou de l'API Géo au moment du test.
