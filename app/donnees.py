@@ -120,6 +120,40 @@ def indicateurs_territoire(code: str, type_bien: str, periode: str) -> pd.Series
     return None if ligne.empty else ligne.iloc[0]
 
 
+def variation_a_composition_constante(
+    code_territoire: str, type_bien: str, debut: str, fin: str
+) -> float | None:
+    """Variation du prix au m² entre deux années, à répartition des ventes fixe.
+
+    La médiane d'un ensemble change aussi quand la répartition des ventes
+    change : si Paris pèse davantage une année, la médiane régionale monte
+    même si les prix baissent partout. On compare donc, entre les deux années,
+    la moyenne des médianes par département et par type de bien, avec des poids
+    fixes : le nombre de ventes de chaque groupe sur toute la période.
+    """
+    prix = table("prix_territoire")
+    if code_territoire == config.CODE_REGION:
+        prix = prix[prix["code_territoire"] != config.CODE_REGION]
+    else:
+        prix = prix[prix["code_territoire"] == code_territoire]
+    if type_bien == config.LIBELLE_TOUS_TYPES:
+        prix = prix[prix["type_bien"] != config.LIBELLE_TOUS_TYPES]
+    else:
+        prix = prix[prix["type_bien"] == type_bien]
+
+    groupes = prix.set_index(["code_territoire", "type_bien", "periode"])
+    medianes = groupes["prix_m2_median"].unstack("periode")
+    if debut not in medianes or fin not in medianes:
+        return None
+    poids = groupes["nb_ventes"].unstack("periode")[config.LIBELLE_TOUTE_PERIODE]
+    # Un groupe sans vente l'une des deux années ne peut pas être comparé.
+    medianes = medianes[[debut, fin]].dropna()
+    poids = poids[medianes.index]
+    if medianes.empty:
+        return None
+    return float((medianes[fin] * poids).sum() / (medianes[debut] * poids).sum() - 1)
+
+
 def prix_zones(code_territoire: str, type_bien: str, periode: str) -> pd.DataFrame:
     """Indicateurs de toutes les zones d'un territoire, avec leur nom."""
     prix = table("prix_zone")

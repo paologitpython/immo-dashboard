@@ -11,33 +11,25 @@ import graphiques
 from pipeline import config
 
 
-def comparaison(filtres: composants.Filtres, prix_actuel: float) -> str | None:
+def comparaison(filtres: composants.Filtres) -> str | None:
     """Phrase de comparaison affichée sous le prix médian au m².
 
     Pour une année : variation par rapport à l'année précédente.
     Pour toute la période : variation entre la première et la dernière année.
     """
-    annees = sorted(str(annee) for annee in donnees.metadonnees()["perimetre"]["annees"])
     if filtres.periode == config.LIBELLE_TOUTE_PERIODE:
-        if len(annees) < 2:
+        annees = sorted(str(annee) for annee in donnees.metadonnees()["perimetre"]["annees"])
+        debut, fin = annees[0], annees[-1]
+        if debut == fin:
             return None
-        debut = donnees.indicateurs_territoire(
-            filtres.code_territoire, filtres.type_bien, annees[0]
-        )
-        fin = donnees.indicateurs_territoire(filtres.code_territoire, filtres.type_bien, annees[-1])
-        if debut is None or fin is None:
-            return None
-        variation = fin["prix_m2_median"] / debut["prix_m2_median"] - 1
-        return f"{formats.pourcentage(variation)} entre {annees[0]} et {annees[-1]}"
-
-    precedente = str(int(filtres.periode) - 1)
-    reference = donnees.indicateurs_territoire(
-        filtres.code_territoire, filtres.type_bien, precedente
+        libelle = f"entre {debut} et {fin}"
+    else:
+        debut, fin = str(int(filtres.periode) - 1), filtres.periode
+        libelle = f"par rapport à {debut}"
+    variation = donnees.variation_a_composition_constante(
+        filtres.code_territoire, filtres.type_bien, debut, fin
     )
-    if reference is None:
-        return None
-    variation = prix_actuel / reference["prix_m2_median"] - 1
-    return f"{formats.pourcentage(variation)} par rapport à {precedente}"
+    return None if variation is None else f"{formats.pourcentage(variation)} {libelle}"
 
 
 def carte_zone(titre: str, zone) -> None:
@@ -70,10 +62,12 @@ colonnes = st.columns(4)
 colonnes[0].metric(
     "Prix médian au m²",
     formats.euros_m2(indicateurs["prix_m2_median"]),
-    delta=comparaison(filtres, indicateurs["prix_m2_median"]),
+    delta=comparaison(filtres),
     delta_color="off",  # une hausse n'est ni bonne ni mauvaise en soi
     border=True,
-    help="La moitié des ventes se sont conclues en dessous de ce prix, l'autre moitié au-dessus.",
+    help="La moitié des ventes se sont conclues en dessous de ce prix, l'autre moitié au-dessus. "
+    "La variation est calculée à répartition constante des ventes entre départements et types "
+    "de bien : elle mesure l'évolution des prix, et non celle des lieux où l'on achète.",
 )
 colonnes[1].metric("Ventes analysées", formats.entier(indicateurs["nb_ventes"]), border=True)
 colonnes[2].metric("Prix médian d'un bien", formats.euros(indicateurs["prix_median"]), border=True)

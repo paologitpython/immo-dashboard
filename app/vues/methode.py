@@ -158,6 +158,9 @@ with st.expander("Définitions et limites"):
   Contrairement à la moyenne, la médiane n'est pas tirée vers le haut par quelques biens
   d'exception.
 - **Quartiles.** Un quart des ventes sont sous le 1er quartile, un quart au-dessus du 3e.
+- **Variation des prix.** Sur la vue d'ensemble, elle est calculée à répartition constante des
+  ventes entre départements et types de bien. Sans cela, la médiane régionale pourrait monter
+  alors que les prix baissent partout, simplement parce que Paris pèse plus dans les ventes.
 - **Prix au m².** Prix de vente divisé par la surface réelle bâtie déclarée (et non la surface
   Carrez).
 - **Zone.** Une commune, ou un arrondissement pour Paris.
