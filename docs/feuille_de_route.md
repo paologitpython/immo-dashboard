@@ -53,6 +53,7 @@ p. 53), classés par priorité.
 | US8 | En tant qu'exploitant, je veux savoir quelle étape du pipeline a échoué, afin de corriger vite. | Fait (codes retour, journaux) |
 | US9 | En tant que contributeur, je veux que chaque modification soit testée automatiquement, afin de ne rien casser. | Fait (GitHub Actions) |
 | US10 | En tant que visiteur, je veux consulter le dashboard en ligne, afin de le voir sans rien installer. | Prêt, mise en service à faire |
+| US13 | En tant qu'acheteur, je veux saisir mon budget et la surface souhaitée, afin de ne voir que les zones à ma portée. | Fait |
 | US11 | En tant qu'acheteur, je veux filtrer par nombre de pièces sur la carte, afin d'affiner ma recherche. | Plus tard |
 | US12 | En tant qu'acheteur, je veux comparer aux loyers, afin d'arbitrer entre achat et location. | Plus tard |
 

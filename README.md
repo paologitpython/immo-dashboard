@@ -53,7 +53,7 @@ Trois filtres communs à toutes les pages : territoire, type de bien, période.
 | Page | Ce qu'on y lit |
 |---|---|
 | **Vue d'ensemble** | Prix médian au m², nombre de ventes, zone la plus chère et la moins chère, tendance |
-| **Carte** | Communes et arrondissements colorés selon le prix, avec infobulles |
+| **Carte** | Communes et arrondissements colorés selon le prix ; avec un budget et une surface, seules les zones accessibles restent affichées |
 | **Classements** | Zones les plus chères, les moins chères, plus fortes hausses et baisses |
 | **Évolution** | Prix et volumes mois par mois, comparaison de communes |
 | **Statistiques** | Répartition des prix, effet de la surface et du nombre de pièces |
@@ -246,7 +246,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 106 tests
+pytest                                             # 108 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -311,7 +311,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    106 tests automatiques
+├── tests/                    108 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
