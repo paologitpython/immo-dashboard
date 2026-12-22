@@ -15,8 +15,7 @@ source "${RACINE}/scripts/lib.sh"
 
 SOURCE="${IMMO_DATA_DIR:-${RACINE}/data}/final"
 DESTINATION="${RACINE}/data/secours"
-PYTHON="${PYTHON:-python}"
-commande_existe "$PYTHON" || PYTHON="python3"
+choisir_python "$RACINE" || abandonner "Python est introuvable. Lancez ./deploy.sh, qui prépare l'environnement."
 
 cd "$RACINE"
 

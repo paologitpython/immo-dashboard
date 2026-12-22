@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ SCRIPTS = [
     "deploy.sh",
     "pipeline/extraction.sh",
     "pipeline/run_pipeline.sh",
+    "scripts/build_rapport.sh",
     "scripts/lib.sh",
     "scripts/entrypoint.sh",
     "scripts/healthcheck.sh",
@@ -137,6 +139,18 @@ def test_empreinte_sha256(tmp_path: Path) -> None:
     )
 
 
+def test_python_du_venv_choisi_sans_activation(tmp_path: Path) -> None:
+    """Après ./deploy.sh local, le pipeline se lance seul sans activer .venv."""
+    python = tmp_path / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    code = f'unset PYTHON VIRTUAL_ENV; choisir_python "{tmp_path}"; echo "$PYTHON"'
+    assert fonction_lib(code).stdout.strip() == str(python)
+    # Un choix explicite reste prioritaire.
+    code = f'PYTHON=mon-python; choisir_python "{tmp_path}"; echo "$PYTHON"'
+    assert fonction_lib(code).stdout.strip() == "mon-python"
+
+
 # --- Extraction contre un faux serveur --------------------------------------------
 
 
@@ -228,6 +242,46 @@ def test_extraction_telecharge_verifie_et_inventorie(tmp_path: Path, serveur) ->
     assert manifeste["contours"]["lignes"] == "1"
 
 
+def test_extraction_reessaie_apres_une_coupure(tmp_path: Path, serveur, monkeypatch) -> None:
+    """Une connexion coupée une fois ne doit pas faire échouer tout le pipeline."""
+    _, port = serveur
+    repondre = ServeurSilencieux.do_GET
+    demandes: list[str] = []
+
+    def couper_la_premiere_fois(self) -> None:
+        demandes.append(self.path)
+        if demandes.count(self.path) == 1:
+            self.close_connection = True  # raccroche sans répondre
+        else:
+            repondre(self)
+
+    monkeypatch.setattr(ServeurSilencieux, "do_GET", couper_la_premiere_fois)
+    resultat = bash("pipeline/extraction.sh", env=environnement_extraction(tmp_path, port, "94"))
+    assert resultat.returncode == 0, resultat.stderr
+    assert {ligne["type"] for ligne in lire_manifeste(tmp_path)} == {"dvf", "contours"}
+
+
+def test_extraction_abandonne_une_connexion_figee(tmp_path: Path, serveur, monkeypatch) -> None:
+    _, port = serveur
+    envoyer = ServeurSilencieux.do_GET
+    deja_fige = []
+
+    def figer_la_premiere_fois(self) -> None:
+        if not deja_fige and self.path.endswith(".csv.gz"):
+            deja_fige.append(self.path)
+            time.sleep(20)
+            return
+        envoyer(self)
+
+    monkeypatch.setattr(ServeurSilencieux, "do_GET", figer_la_premiere_fois)
+    env = {**environnement_extraction(tmp_path, port, "94"), "DELAI_FIGE": "2"}
+    debut = time.monotonic()
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 0, resultat.stderr
+    assert deja_fige
+    assert time.monotonic() - debut < 15
+
+
 def test_extraction_reutilise_les_fichiers_valides(tmp_path: Path, serveur) -> None:
     _, port = serveur
     env = environnement_extraction(tmp_path, port, "94")
@@ -250,6 +304,33 @@ def test_extraction_echoue_si_un_fichier_manque(tmp_path: Path, serveur) -> None
     assert "Extraction incomplète" in resultat.stderr
 
 
+def test_extraction_ignore_une_annee_que_la_source_ne_publie_plus(tmp_path: Path, serveur) -> None:
+    """data.gouv.fr ne garde que cinq années : la plus ancienne finit par disparaître."""
+    _, port = serveur
+    env = {**environnement_extraction(tmp_path, port, "94"), "ANNEES": "2020,2025"}
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 0, resultat.stderr
+    assert "ignorées : 2020" in resultat.stderr
+    assert (tmp_path / "data" / "raw" / "dvf" / "dvf_2025_94.csv.gz").exists()
+
+
+def test_extraction_echoue_si_aucune_annee_n_est_publiee(tmp_path: Path, serveur) -> None:
+    _, port = serveur
+    env = {**environnement_extraction(tmp_path, port, "94"), "ANNEES": "2019,2020"}
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 1
+    assert "Aucune des années demandées" in resultat.stderr
+
+
+def test_extraction_echoue_si_la_source_est_injoignable(tmp_path: Path, serveur) -> None:
+    _, port = serveur
+    env = environnement_extraction(tmp_path, port, "94")
+    env["URL_DVF"] = "file:///hors-service"
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 1
+    assert "Extraction incomplète" in resultat.stderr
+
+
 def test_extraction_rejette_un_fichier_sans_les_colonnes_attendues(tmp_path: Path, serveur) -> None:
     _, port = serveur
     resultat = bash("pipeline/extraction.sh", env=environnement_extraction(tmp_path, port, "93"))
@@ -264,7 +345,7 @@ def test_extraction_reussit_meme_si_les_contours_sont_indisponibles(
     """Les ventes sont indispensables, les contours non : un repli existe."""
     _, port = serveur
     env = environnement_extraction(tmp_path, port, "94")
-    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+    env["URL_API_GEO"] = "file:///api-en-panne"
 
     resultat = bash("pipeline/extraction.sh", env=env)
     assert resultat.returncode == 0, resultat.stderr
@@ -279,7 +360,7 @@ def test_extraction_reussit_meme_si_les_contours_sont_indisponibles(
 def test_pipeline_aboutit_quand_l_api_des_contours_est_en_panne(tmp_path: Path, serveur) -> None:
     _, port = serveur
     env = {**environnement_extraction(tmp_path, port, "94"), "PYTHON": sys.executable}
-    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+    env["URL_API_GEO"] = "file:///api-en-panne"
 
     resultat = bash("pipeline/run_pipeline.sh", env=env)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
@@ -322,7 +403,7 @@ def test_pipeline_reprise_depuis_une_etape(tmp_path: Path, serveur) -> None:
     assert bash("pipeline/run_pipeline.sh", env=env).returncode == 0
 
     # Serveur « en panne » : la reprise au nettoyage n'a pas besoin du réseau.
-    env["URL_DVF"] = "http://127.0.0.1:9/hors-service"
+    env["URL_DVF"] = "file:///hors-service"
     resultat = bash("pipeline/run_pipeline.sh", "--depuis", "nettoyage", env=env)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
     assert "ignorée" in resultat.stdout

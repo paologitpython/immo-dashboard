@@ -14,20 +14,28 @@ Paris 1 Panthéon-Sorbonne). L'objectif du cours est le **déploiement** : ce
 dépôt contient l'application, son pipeline de données, et tout ce qu'il faut
 pour la faire tourner sur une autre machine sans aide.
 
-## Déployer en trois commandes
+## Déployer en une ligne
 
 ```bash
-git clone https://github.com/paologitpython/immo-dashboard.git
-cd immo-dashboard
-./deploy.sh
+git clone https://github.com/paologitpython/immo-dashboard.git && cd immo-dashboard && ./deploy.sh
 ```
+
+La même ligne fonctionne sous Linux, macOS et Windows (dans Git Bash ou WSL).
 
 Le script affiche l'adresse à ouvrir, par défaut <http://localhost:8501>.
 
 Il lui faut **soit Docker, soit Python 3.12 à 3.14**. Il choisit seul :
 Docker s'il est installé et démarré, sinon un environnement virtuel Python.
-Le premier lancement prend quelques minutes (construction de l'image ou
-installation des bibliothèques, puis téléchargement des données).
+Le premier lancement prend quelques minutes, surtout pour télécharger les
+bibliothèques et les données. Durées mesurées sur un PC sous Windows (WSL 2) :
+
+| | Docker | Local |
+|---|---|---|
+| Premier lancement, données complètes | 4 min 20 | moins de 4 min |
+| Relance avec `--sans-pipeline` | 10 s | quelques secondes |
+
+Pour voir le dashboard au plus vite, sans télécharger les données :
+`./deploy.sh --sans-pipeline`.
 
 ## Sommaire
 
@@ -53,7 +61,7 @@ Trois filtres communs à toutes les pages : territoire, type de bien, période.
 | Page | Ce qu'on y lit |
 |---|---|
 | **Vue d'ensemble** | Prix médian au m², nombre de ventes, zone la plus chère et la moins chère, tendance |
-| **Carte** | Communes et arrondissements colorés selon le prix, avec infobulles |
+| **Carte** | Communes et arrondissements colorés selon le prix ; avec un budget et une surface, seules les zones accessibles restent affichées |
 | **Classements** | Zones les plus chères, les moins chères, plus fortes hausses et baisses |
 | **Évolution** | Prix et volumes mois par mois, comparaison de communes |
 | **Statistiques** | Répartition des prix, effet de la surface et du nombre de pièces |
@@ -100,10 +108,13 @@ dans **Git Bash** (installé avec Git) ou dans WSL, pas dans PowerShell.
 1. Crée `.env` à partir de `.env.example` s'il n'existe pas.
 2. Choisit le mode et vérifie les prérequis, avec un message qui dit quoi
    installer s'il manque quelque chose.
-3. Arrête une instance déjà lancée : le relancer ne crée pas de doublon.
-4. Vérifie que le port est libre, sinon prend le suivant.
-5. **Mode Docker** : construit l'image, exécute le pipeline dans un conteneur,
-   démarre le dashboard.
+3. **Mode Docker** : construit l'image, en réessayant si le réseau est
+   instable. Si elle ne se construit pas et que le mode n'a pas été imposé,
+   passe en mode local.
+4. Arrête une instance déjà lancée (le relancer ne crée pas de doublon), puis
+   vérifie que le port est libre, sinon prend le suivant.
+5. **Mode Docker** : exécute le pipeline dans un conteneur, démarre le
+   dashboard.
    **Mode local** : crée `.venv`, installe les dépendances (seulement si
    `requirements.txt` a changé), exécute le pipeline, démarre Streamlit.
 6. Attend que le dashboard réponde, puis affiche son adresse.
@@ -122,6 +133,9 @@ versionné. Le modèle commenté est [.env.example](.env.example).
 | `ADRESSE_ECOUTE` | `127.0.0.1` | `127.0.0.1` : cette machine seulement. `0.0.0.0` : tout le réseau |
 | `DEPARTEMENTS` | les 8 d'Île-de-France | Départements téléchargés par le pipeline |
 | `ANNEES` | `2021` à `2025` | Années téléchargées |
+
+La source ne publie que les cinq dernières années. Si une année demandée n'y
+figure plus, le pipeline le signale et continue avec les autres.
 
 Une variable définie dans le terminal a priorité sur le fichier :
 
@@ -159,14 +173,16 @@ flowchart LR
   dossier provisoire, renommé seulement en cas de succès : une étape
   interrompue ne laisse jamais de données à moitié écrites.
 - **Indispensable ou non.** Sans les ventes, rien à calculer : un fichier DVF
-  manquant arrête le pipeline. Les contours des communes, eux, changent très
+  manquant arrête le pipeline (sauf si la source ne publie plus l'année
+  entière, qui est alors ignorée). Les contours des communes, eux, changent très
   rarement : si l'API Géo ne répond pas, l'extraction le signale et la
   transformation reprend les derniers contours connus, fournis avec le dépôt.
 - **Un contrat de données.** [pipeline/contrat.py](pipeline/contrat.py) liste
   les fichiers et les colonnes attendus par le dashboard. Le pipeline refuse
   de publier un résultat incomplet.
 
-Lancer le pipeline seul :
+Lancer le pipeline seul (après `./deploy.sh local`, il utilise `.venv` sans
+qu'il soit nécessaire de l'activer) :
 
 ```bash
 ./pipeline/run_pipeline.sh                      # tout
@@ -241,7 +257,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 82 tests
+pytest                                             # 115 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -251,7 +267,10 @@ ruff check . && ruff format --check .              # code Python
 | `tests/test_nettoyage.py` | Chaque règle de nettoyage, sur des ventes fabriquées |
 | `tests/test_transformation.py` | Les calculs, et le contrat de données |
 | `tests/test_scripts.py` | Les scripts Bash, contre un faux serveur HTTP local (sans Internet) |
+| `tests/test_deploiement.py` | `deploy.sh` en réel : démarrage, Ctrl+C, `status`, `stop` |
 | `tests/test_dashboard.py` | Chaque page s'affiche sans erreur |
+| `tests/test_donnees.py` | Les calculs faits par le dashboard |
+| `tests/test_dependances.py` | `requirements.txt` et `uv.lock` donnent les mêmes versions |
 | `tests/test_instantane.py` | L'instantané versionné est complet et plausible |
 
 À chaque push et pull request, [GitHub Actions](.github/workflows/ci.yml)
@@ -277,6 +296,7 @@ immo-dashboard/
 ├── render.yaml               Déploiement Render décrit en code
 ├── .env.example              Modèle de configuration
 ├── requirements.txt          Dépendances d'exécution, versions figées
+├── uv.lock                   Résolution des versions, d'où vient requirements.txt
 ├── requirements-dev.txt      Outils de test et de contrôle
 ├── pyproject.toml            Description du projet, réglages ruff et pytest
 ├── pipeline/
@@ -302,7 +322,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    82 tests automatiques
+├── tests/                    115 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
@@ -324,7 +344,11 @@ immo-dashboard/
 | « Python 3.12 à 3.14 est introuvable » | Python absent, trop ancien ou trop récent | Installez Python 3.12, ou utilisez Docker |
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
+| « Docker Compose est introuvable ou trop ancien » | Docker Compose ancien | Mettre Docker à jour, ou `./deploy.sh local` |
+| « Docker Desktop est en mode conteneurs Windows » | Réglage de Docker Desktop | Clic droit sur son icône, puis « Switch to Linux containers » |
+| « La construction de l'image a échoué » | Réseau instable ou filtré | Le script passe seul en mode local ; sinon `./deploy.sh local` |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
+| « Années non publiées par la source » | La source ne garde que cinq années | Ajustez `ANNEES` dans `.env` |
 | « Contours … indisponibles » | L'API Géo ne répond pas | Rien à faire : les ventes sont à jour, la carte utilise les derniers contours connus |
 | La page ne s'ouvre pas depuis une autre machine | Écoute limitée à `127.0.0.1`, ou pare-feu | Voir [Réseau et permissions](#réseau-et-permissions) |
 | Le dashboard affiche d'anciennes données | Pipeline non relancé | `./deploy.sh` (sans `--sans-pipeline`) |
@@ -357,8 +381,8 @@ git push -u origin feature/ma-fonctionnalite
 ```
 
 Les messages de commit sont en français, au format `type(zone): description`
-(`feat`, `fix`, `docs`, `test`, `ci`, `data`), suivis d'un paragraphe qui dit
-à quoi sert la modification.
+(`feat`, `fix`, `docs`, `test`, `ci`, `data`, `chore`), sur une seule ligne :
+une modification par commit.
 
 La vision du produit, le backlog, le journal des décisions et le lien entre
 chaque étape et le cours sont dans

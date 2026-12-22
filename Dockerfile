@@ -13,11 +13,15 @@ FROM python:3.12-slim
 
 # - pas de fichiers .pyc ni de cache pip : image plus petite ;
 # - sortie Python non tamponnée : les logs apparaissent tout de suite ;
+# - pip réessaie : une connexion instable ne doit pas interrompre la
+#   construction ;
 # - HOME=/tmp : l'utilisateur de l'application n'a pas de dossier personnel.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=20 \
+    PIP_RETRIES=10 \
     HOME=/tmp \
     PORT=8501 \
     IMMO_DATA_DIR=/donnees \
@@ -36,8 +40,12 @@ WORKDIR /app
 
 # Les dépendances d'abord : tant que requirements.txt ne change pas, Docker
 # réutilise cette couche et ne réinstalle rien quand seul le code change.
+# Les tests livrés avec les bibliothèques (68 Mo) ne servent pas ici.
+# pip 25.2 reprend un téléchargement interrompu là où il s'est arrêté.
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --upgrade "pip>=25.2" \
+    && pip install -r requirements.txt \
+    && find /usr/local/lib/python3.12/site-packages -type d -name tests -prune -exec rm -rf {} +
 
 # Le code appartient à root et reste en lecture seule pour l'application.
 COPY .streamlit ./.streamlit

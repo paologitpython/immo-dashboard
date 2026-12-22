@@ -7,10 +7,14 @@ combinaisons de filtres.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
+
+from pipeline import config
 
 RACINE = Path(__file__).resolve().parents[1]
 APPLICATION = str(RACINE / "app" / "main.py")
@@ -66,8 +70,49 @@ def test_vue_ensemble_affiche_les_chiffres_cles() -> None:
     assert "Ventes analysées" in libelles
 
 
+def figures(application: AppTest) -> list[dict]:
+    return [json.loads(graphique.proto.spec) for graphique in application.get("plotly_chart")]
+
+
+def test_une_baisse_n_est_jamais_classee_parmi_les_hausses() -> None:
+    # Tous les arrondissements parisiens reculent entre 2021 et 2025.
+    application = lancer("vues/classements.py", ("75", "Appartement", "Toute la période"))
+    assert "Aucune zone en hausse entre 2021 et 2025." in [i.value for i in application.info]
+    # Deux graphiques de niveau de prix, et un seul de variation.
+    *_, baisses = figures(application)
+    assert len(figures(application)) == 3
+    assert all(texte.startswith("-") for texte in baisses["data"][0]["text"])
+
+
 def test_filtres_communs_presents() -> None:
     application = lancer("vues/carte.py")
     libelles = [filtre.label for filtre in application.sidebar.selectbox]
     assert libelles == ["Territoire", "Période"]
     assert application.sidebar.radio[0].label == "Type de bien"
+
+
+def carte_avec_budget(budget: int, surface: int) -> AppTest:
+    application = lancer("vues/carte.py", ("IDF", "Appartement", "2024"))
+    champs = {champ.label: champ for champ in application.number_input}
+    champs["Mon budget (€)"].set_value(budget)
+    champs["Surface souhaitée (m²)"].set_value(surface)
+    application.run()
+    assert not application.exception
+    return application
+
+
+def test_le_budget_ne_garde_que_les_zones_accessibles() -> None:
+    application = carte_avec_budget(320_000, 45)
+    carte = json.loads(application.get("plotly_chart")[0].proto.spec)["data"][0]
+    prix = pd.read_parquet(config.DOSSIER_SECOURS / "prix_zone.parquet")
+    prix = prix[(prix["type_bien"] == "Appartement") & (prix["periode"] == "2024")]
+    prix = prix.set_index("code_zone")["prix_m2_median"]
+    assert 0 < len(carte["locations"]) < len(prix)
+    assert (prix[carte["locations"]] * 45 <= 320_000).all()
+    assert "à votre portée" in application.success[0].value
+
+
+def test_un_budget_trop_faible_affiche_un_message() -> None:
+    application = carte_avec_budget(10_000, 500)
+    assert "Aucune zone à votre portée" in application.info[0].value
+    assert not application.get("plotly_chart")

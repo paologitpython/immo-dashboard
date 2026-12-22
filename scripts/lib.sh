@@ -77,6 +77,35 @@ detecter_os() {
     esac
 }
 
+# avec_delai <secondes> <commande...> : arrête la commande si elle dépasse le
+# délai, avec le code retour 124. « timeout » n'existe pas sur macOS.
+avec_delai() {
+    local limite=$(( $1 * 10 )) attente=0 pid
+    shift
+    "$@" &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if (( attente >= limite )); then
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            return 124
+        fi
+        sleep 0.1
+        attente=$(( attente + 1 ))
+    done
+    wait "$pid"
+}
+
+# commande_du_processus <pid> : ligne de commande complète d'un processus.
+# Linux et Git Bash la donnent dans /proc ; macOS n'a pas /proc mais « ps ».
+commande_du_processus() {
+    if [[ -r "/proc/$1/cmdline" ]]; then
+        tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null || true
+    else
+        ps -p "$1" -o command= 2>/dev/null || true
+    fi
+}
+
 # Taille d'un fichier en octets (« stat » n'a pas les mêmes options partout).
 taille_fichier() {
     wc -c < "$1" | tr -d '[:space:]'
@@ -91,6 +120,26 @@ empreinte_sha256() {
     else
         echo "indisponible"
     fi
+}
+
+# choisir_python <racine du projet> : définit PYTHON s'il ne l'est pas déjà.
+# Ordre : environnement virtuel activé, puis .venv créé par deploy.sh (même
+# non activé), puis Python du système. Sous Windows, « python3 » n'existe pas
+# toujours. Code retour 1 si aucun Python n'est trouvé.
+choisir_python() {
+    local racine="$1" candidat
+    [[ -z "${PYTHON:-}" ]] || return 0
+    if [[ -n "${VIRTUAL_ENV:-}" ]] && commande_existe python; then
+        PYTHON="python"
+        return 0
+    fi
+    for candidat in "${racine}/.venv/bin/python" "${racine}/.venv/Scripts/python.exe" python3 python; do
+        if commande_existe "$candidat"; then
+            PYTHON="$candidat"
+            return 0
+        fi
+    done
+    return 1
 }
 
 # --- Configuration ------------------------------------------------------------
@@ -121,15 +170,36 @@ charger_env() {
 
 # --- Réseau -------------------------------------------------------------------
 
+# reessayer <nombre d'essais> <commande...> : relance une commande qui dépend
+# du réseau jusqu'à ce qu'elle réussisse. Code retour 1 si tout a échoué.
+reessayer() {
+    local essais="$1" essai=1
+    shift
+    until "$@"; do
+        (( essai < essais )) || return 1
+        essai=$(( essai + 1 ))
+        log_alerte "Échec (réseau instable ?) : nouvel essai ${essai}/${essais}."
+        sleep 2
+    done
+}
+
 # port_est_libre <port> : vrai si rien n'écoute sur ce port en local.
 # « /dev/tcp » est une fonctionnalité de Bash lui-même : aucun outil externe
 # (lsof, ss, netstat) n'est requis, donc le test marche sur les trois systèmes.
+#
+# Un port ouvert accepte la connexion en quelques millisecondes. Un port fermé
+# la refuse aussitôt, sauf sur certains réseaux (WSL 2 en mode « mirrored »,
+# pare-feu) où la demande reste sans réponse plus de deux minutes : après
+# deux secondes de silence, on conclut donc que personne n'écoute.
 port_est_libre() {
-    local port="$1"
-    if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+    if avec_delai 2 ouvrir_port "$1" >/dev/null 2>&1; then
         return 1
     fi
     return 0
+}
+
+ouvrir_port() {
+    exec 3<>"/dev/tcp/127.0.0.1/$1"
 }
 
 # premier_port_libre <port de départ> : essaie le port demandé puis les 20
@@ -155,16 +225,17 @@ attendre_http() {
     local url="$1"
     local delai="${2:-60}"
     local pid="${3:-}"
-    local ecoule=0
-    while (( ecoule < delai )); do
-        if curl --fail --silent --show-error --max-time 3 --output /dev/null "$url" 2>/dev/null; then
+    # SECONDS compte le temps réel : une tentative peut durer jusqu'à 3 s.
+    local fin=$(( SECONDS + delai ))
+    while (( SECONDS < fin )); do
+        # Le dashboard est sur cette machine : ne jamais passer par un proxy.
+        if curl --noproxy '*' --fail --silent --show-error --max-time 3 --output /dev/null "$url" 2>/dev/null; then
             return 0
         fi
         if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then
             return 2
         fi
         sleep 1
-        ecoule=$(( ecoule + 1 ))
     done
     return 1
 }

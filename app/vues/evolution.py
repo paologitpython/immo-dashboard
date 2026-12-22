@@ -129,14 +129,16 @@ if not communes:
     st.info("Choisissez au moins une commune.")
 else:
     par_zone = donnees.table("evolution_zone")
+    trimestres = sorted(par_zone["trimestre"].unique())
     par_zone = par_zone[
         (par_zone["type_bien"] == filtres.type_bien)
         & par_zone["code_zone"].isin(communes)
         & (par_zone["nb_ventes"] >= VENTES_MIN_PAR_TRIMESTRE)
-    ].sort_values(["code_zone", "trimestre"])
+    ]
     if par_zone.empty:
         st.info("Pas assez de ventes par trimestre dans ces communes pour tracer une courbe.")
     else:
+        par_zone = donnees.completer_trimestres(par_zone, trimestres)
         couleurs = dict(zip(communes, graphiques.COULEURS_SELECTION, strict=False))
         figure = graphiques.courbes(
             par_zone, "trimestre", "prix_m2_median", "code_zone", couleurs, libelles=libelles_zones
@@ -145,7 +147,7 @@ else:
         figure.update_xaxes(
             tickangle=-45,
             categoryorder="array",
-            categoryarray=sorted(donnees.table("evolution_zone")["trimestre"].unique()),
+            categoryarray=trimestres,
         )
         st.plotly_chart(figure, config=graphiques.CONFIG_PLOTLY)
         st.caption(

@@ -66,6 +66,17 @@ def test_execution_complete_ecrit_parquet_et_bilan(dossier_donnees) -> None:
     assert not list(config.DOSSIER_NETTOYE.glob("*.partiel"))
 
 
+def test_seuls_les_fichiers_du_manifeste_sont_lus(dossier_donnees) -> None:
+    # Un fichier d'un périmètre précédent est resté dans le dossier.
+    dvf = config.DOSSIER_BRUT / "dvf"
+    (dvf / "dvf_2021_94.csv.gz").write_bytes((dvf / "dvf_2025_94.csv.gz").read_bytes())
+    assert len(nettoyage.fichiers_a_nettoyer()) == 2
+    (config.DOSSIER_BRUT / "manifeste.csv").write_text(
+        "fichier,type\ndvf/dvf_2025_94.csv.gz,dvf\n", encoding="utf-8"
+    )
+    assert [f.name for f in nettoyage.fichiers_a_nettoyer()] == ["dvf_2025_94.csv.gz"]
+
+
 def test_sans_fichier_brut_le_code_retour_est_1(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(config, "DOSSIER_BRUT", tmp_path / "vide")
     assert nettoyage.main() == 1

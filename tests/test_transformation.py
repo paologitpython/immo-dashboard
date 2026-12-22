@@ -105,6 +105,16 @@ def test_contours_manquants_repris_de_l_instantane(dossier_donnees) -> None:
     assert meta["volumes"]["departements_aux_contours_repris"] == ["75"]
 
 
+def test_contours_d_un_ancien_perimetre_ignores(dossier_donnees) -> None:
+    # Seules les ventes du Val-de-Marne sont lues, mais les contours de Paris
+    # d'une extraction précédente sont encore sur le disque.
+    assert nettoyage.main() == 0
+    ventes = pd.read_parquet(config.FICHIER_VENTES)
+    zones, contours, _ = transformation.construire_zones(ventes[ventes["code_departement"] == "94"])
+    assert set(zones["code_zone"]) == {"94080"}
+    assert [entite["id"] for entite in contours["features"]] == ["94080"]
+
+
 def test_sans_aucun_contour_les_zones_restent_dans_les_classements(
     dossier_donnees, tmp_path, monkeypatch
 ) -> None:

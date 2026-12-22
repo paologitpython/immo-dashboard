@@ -125,8 +125,13 @@ def barres_horizontales(
     figure.update_xaxes(showticklabels=False, showgrid=False, zeroline=False)
     figure.update_layout(bargap=0.25, uniformtext={"minsize": 11, "mode": "show"})
     figure = habiller(figure, hauteur or max(220, 30 * len(donnees) + 50))
-    # La marge droite laisse la place à la valeur écrite après la barre.
-    figure.update_layout(margin={"r": 90})
+    if not donnees.empty and (donnees[colonne_valeur] < 0).all():
+        # Barres vers la gauche : l'axe s'allonge pour que la valeur, écrite
+        # au bout de la barre, ne recouvre pas le nom de la zone.
+        figure.update_xaxes(range=[donnees[colonne_valeur].min() * 1.3, 0])
+    else:
+        # La marge droite laisse la place à la valeur écrite après la barre.
+        figure.update_layout(margin={"r": 90})
     return figure
 
 

@@ -10,7 +10,8 @@ pandas les exprime en quelques lignes, là où Bash et awk deviendraient
 illisibles.
 
 Contrat :
-  - entrée  : <données>/raw/dvf/dvf_<année>_<département>.csv.gz
+  - entrée  : <données>/raw/dvf/dvf_<année>_<département>.csv.gz, limités à
+              ceux qu'inventorie <données>/raw/manifeste.csv
   - sortie  : <données>/clean/ventes.parquet
               <données>/clean/qualite_nettoyage.json (lignes écartées par règle)
   - code retour 0 si au moins une vente valide est écrite, 1 sinon.
@@ -196,6 +197,21 @@ def mettre_en_forme(logements: pd.DataFrame) -> pd.DataFrame:
     return table[COLONNES_SORTIE].reset_index(drop=True)
 
 
+def fichiers_a_nettoyer() -> list[Path]:
+    """Fichiers DVF de la dernière extraction, d'après son manifeste.
+
+    Le dossier peut contenir d'autres fichiers, téléchargés auparavant pour un
+    périmètre plus large : les lire fausserait les totaux. Sans manifeste
+    (fichiers déposés à la main), tout le dossier est lu.
+    """
+    presents = sorted((config.DOSSIER_BRUT / "dvf").glob("dvf_*.csv.gz"))
+    manifeste = config.DOSSIER_BRUT / "manifeste.csv"
+    if not manifeste.is_file():
+        return presents
+    inventaire = set(pd.read_csv(manifeste, usecols=["fichier"])["fichier"])
+    return [chemin for chemin in presents if f"dvf/{chemin.name}" in inventaire]
+
+
 def ecrire_atomique(table: pd.DataFrame, destination: Path) -> None:
     """Écrit le Parquet dans un fichier temporaire, puis le renomme.
 
@@ -209,7 +225,7 @@ def ecrire_atomique(table: pd.DataFrame, destination: Path) -> None:
 
 
 def main() -> int:
-    fichiers = sorted((config.DOSSIER_BRUT / "dvf").glob("dvf_*.csv.gz"))
+    fichiers = fichiers_a_nettoyer()
     if not fichiers:
         print(
             f"[ERREUR] Aucun fichier DVF dans {config.DOSSIER_BRUT / 'dvf'}. "

@@ -70,27 +70,84 @@
 \vspace{0.6em}
 
 % =============================================================================
+\section{Problématique métier et réponse apportée}
+% =============================================================================
+
+\textbf{Le problème.} Acheter un logement en Île-de-France est une décision
+lourde, prise avec une information déséquilibrée. Les annonces affichent des
+prix \emph{demandés}, pas les prix réellement payés, et les écarts entre
+communes sont considérables : le mètre carré médian est 11 fois plus cher à
+Paris~6\textsuperscript{e} qu'à Beaumont-du-Gâtinais. Même au sein du
+Val-de-Marne, celui d'un appartement passait en 2025 de 2\,568~€ à
+Villeneuve-Saint-Georges à 8\,597~€ à Vincennes : une moyenne départementale
+ne suffit pas pour décider. L'acheteur risque donc de surpayer, ou d'écarter
+des communes pourtant à sa portée.
+
+L'information existe : l'État publie les ventes conclues. Mais elle est
+inutilisable telle quelle par un particulier : 40 fichiers, 2,4 millions de
+lignes, plusieurs lignes par vente et aucun prix au mètre carré. D'où notre
+problématique :
+
+\begin{center}
+\emph{Comment permettre à un particulier de savoir, sans compétence technique,
+où son budget lui permet d'acheter en Île-de-France, à partir des prix
+réellement payés ?}
+\end{center}
+
+\textbf{La réponse.} immo-dashboard transforme ces fichiers bruts en un tableau
+de bord. Chaque obstacle de l'acheteur y trouve une réponse
+(tableau~\ref{tab:probleme}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L L l@{}}
+\toprule
+Obstacle pour l'acheteur & Réponse de l'application & Page \\
+\midrule
+Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
+Il ne sait pas où son budget suffit & Budget et surface saisis : seules les zones accessibles restent affichées & Carte \\
+Il ne sait pas comparer les communes & Zones les plus chères, les moins chères, et leur rang & Classements \\
+Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
+Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
+Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites publiées & Données et méthode \\
+\bottomrule
+\end{tabularx}
+\caption{Des obstacles de l'acheteur aux pages du tableau de bord.}
+\label{tab:probleme}
+\end{table}
+
+\textbf{Un exemple.} Camille dispose de 320\,000~€ et hésite entre un
+appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
+budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
+second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui ne garde
+que les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
+en 2025, 286 zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389
+pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes).
+Elle passe ainsi d'une intuition à une liste de communes à visiter. L'application
+situe un budget ; elle n'estime pas un bien précis, dont l'état ou l'étage ne
+figurent pas dans les données.
+
+\textbf{Pourquoi le déploiement fait partie de la réponse.} Un outil d'aide à
+la décision n'a de valeur que s'il est disponible et à jour. C'est ce que
+garantissent l'installation en une commande, le pipeline rejouable et
+l'instantané de secours décrits dans la suite.
+
+% =============================================================================
 \section{Objectif et résultat}
 % =============================================================================
 
-La consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
+Côté technique, la consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
 script, et l'application fonctionne. Les fonctionnalités ne sont pas
 évaluées ; le déploiement, sa robustesse, sa portabilité et sa documentation
 le sont. Nous avons donc gardé une application simple et consacré l'essentiel
 du travail à l'infrastructure.
 
-\textbf{Le produit.} Pour les particuliers qui veulent acheter un logement en
-Île-de-France, immo-dashboard est un tableau de bord qui montre où le mètre
-carré est le plus cher, le moins cher, et comment il évolue, à partir des
-ventes réellement conclues.
-
-\textbf{Le résultat.} Trois commandes suffisent :
+\textbf{Le résultat.} Une ligne suffit :
 
 \begin{center}
 \colorbox{grisclair}{\parbox{0.92\linewidth}{\ttfamily\small
-git clone https://github.com/paologitpython/immo-dashboard.git\\
-cd immo-dashboard\\
-./deploy.sh}}
+git clone https://github.com/paologitpython/immo-dashboard.git \&\& \\
+\hspace*{1.5em}cd immo-dashboard \&\& ./deploy.sh}}
 \end{center}
 
 Le script choisit Docker s'il est disponible, sinon un environnement virtuel
@@ -103,9 +160,9 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 82 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 115 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
-Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
+Communes et arrondissements & 1\,287 & Premier déploiement Docker & 4 min 20 \\
 Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
 \bottomrule
 \end{tabularx}
@@ -155,7 +212,7 @@ et n'écrit que dans le sien ; un orchestrateur en Bash les enchaîne.}
 
 Deux principes structurent l'ensemble.
 
-\textbf{Le tableau de bord ne calcule rien.} Tous les indicateurs sont
+\textbf{Le tableau de bord ne calcule presque rien.} Tous les indicateurs sont
 préparés par le pipeline. L'application lit 1,9~Mo de fichiers agrégés au lieu
 de 677\,665 ventes : elle démarre en quelques secondes et tient dans un serveur de
 512~Mo de mémoire. Une médiane ne s'additionnant pas, chaque combinaison de
@@ -215,7 +272,8 @@ Les fichiers déjà présents et valides sont réutilisés : un second lancement
 prend deux secondes au lieu de deux minutes.
 
 Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
-calculer : un seul fichier DVF manquant arrête le pipeline. Les contours des
+calculer : un seul fichier DVF manquant arrête le pipeline, sauf si la source,
+qui ne garde que cinq années, a retiré l'année entière. Les contours des
 communes, eux, ne changent presque jamais : si l'API Géo ne répond pas,
 l'extraction le signale et la transformation reprend les derniers contours
 connus, fournis avec le dépôt.
@@ -254,24 +312,28 @@ le nettoyage est vérifiable.
 
 L'application Streamlit compte six pages et trois filtres communs. Elle
 répond à la question d'un acheteur, \og où puis-je acheter avec mon
-budget ?\fg{}, sans qu'il ait de question à saisir : c'est un tableau de bord,
-pas un assistant.
+budget ?\fg{}, avec deux nombres à saisir : c'est un tableau de bord, pas un
+assistant.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.80\linewidth]{../images/carte.png}
-\caption{La page \og Carte \fg{} : 1\,235 communes et arrondissements colorés
-selon le prix médian au m².}
+\caption{La page \og Carte \fg{} : les zones où 320\,000~€ suffisent pour un
+appartement de 45~m² en 2025. Paris apparaît en creux.}
 \label{fig:carte}
 \end{figure}
 
-Deux choix statistiques méritent d'être signalés. Les classements ignorent
+Trois choix statistiques méritent d'être signalés. Les classements ignorent
 les zones comptant moins de 30 ventes (seuil réglable) : avec cinq ventes, une
 médiane change du tout au tout à la vente suivante. Et les courbes mensuelles
 sont lissées sur trois mois : brutes, elles oscillent fortement, car la part
 de Paris dans les ventes d'appartements enregistrées varie d'un mois à
 l'autre (de 26~\% à 38~\% en 2025). Sans lissage, le graphique montrerait cet effet de
-composition, et non l'évolution des prix.
+composition, et non l'évolution des prix. Pour la même raison, la variation
+affichée en page d'accueil est calculée à répartition constante des ventes
+entre départements et types de bien : la médiane régionale brute monte de
+1,9~\% entre 2021 et 2025 alors qu'aucun département n'est en hausse ; à
+répartition constante, elle baisse de 7,1~\%.
 
 % =============================================================================
 \section{Conteneurisation}
@@ -346,6 +408,22 @@ l'instantané de secours, alors que toutes les ventes avaient été télécharg�
 C'est ce qui nous a conduits à rendre les contours non bloquants et à limiter
 leur délai d'attente à 60 secondes.
 
+Une dernière série d'essais, sous WSL et Git Bash, a corrigé trois défauts :
+la recherche d'un port libre restait figée plus de deux minutes sous WSL~2 en
+réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
+\code{stop} pouvait viser un programme ayant repris le numéro de processus.
+Chacun a maintenant son test.
+
+Le déploiement Docker rejoué sur ce PC a révélé un défaut plus discret : les
+gros téléchargements se figeaient dans le conteneur, car Docker envoie des
+paquets de 1\,500 octets quand un VPN ou un partage de connexion en accepte
+moins. Si la construction échoue, le script la relance désormais avec le réseau de
+la machine, et les
+conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prenait
+7 minutes 14 ; il en prend 4 minutes 20 depuis que les fichiers se
+téléchargent huit à la fois et qu'une connexion figée est abandonnée après
+10 secondes. Une relance sans téléchargement prend 10 secondes.
+
 \begin{table}[h]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L L@{}}
@@ -355,9 +433,15 @@ Situation provoquée & Comportement \\
 Docker absent ou arrêté & Bascule en mode local, avec un message. \\
 Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
 Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
+Docker muet, trop ancien ou mal réglé & Bascule en mode local. \\
+Image Docker impossible à construire & Trois essais, puis bascule en mode local. \\
 Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
+Connexion coupée pendant un téléchargement & Réessaie jusqu'à cinq fois. \\
 API des contours en panne & Ventes à jour, derniers contours connus. \\
 Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
+Port fermé qui ne répond pas (WSL~2) & Conclut en deux secondes que le port est libre. \\
+Ctrl+C en mode local & Arrête Streamlit, puis le script. \\
+Numéro de processus repris par un autre programme & \code{stop} ne l'arrête pas. \\
 Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
 Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
 \bottomrule
@@ -393,16 +477,17 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 82 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 115 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
-l'application et les scripts Bash. L'extraction est testée contre un faux
+l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
 cas que nous n'avions pas prévu : un fichier source aux fins de ligne Windows
 faisait échouer le contrôle des colonnes.
 
 \textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le test de
 l'évaluateur sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité : nous ne possédons qu'un Mac.
+principale preuve de portabilité : nous n'avons à nous deux qu'un Mac et un PC
+sous Windows avec WSL.
 
 \begin{table}[h]
 \centering\small
@@ -441,7 +526,7 @@ configuration est prête mais le service n'est pas encore créé.
 % =============================================================================
 
 \begin{itemize}
-  \item \textbf{L'image pèse 929~Mo}, pour l'essentiel des bibliothèques de
+  \item \textbf{L'image pèse 849~Mo}, pour l'essentiel des bibliothèques de
         calcul. Une image séparée pour le pipeline allégerait celle du
         tableau de bord.
   \item \textbf{La démonstration en ligne sert l'instantané} : le pipeline
@@ -531,7 +616,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 82 tests. \\
+\code{pytest} & Lance les 115 tests. \\
 \bottomrule
 \end{tabularx}
 \end{table}
