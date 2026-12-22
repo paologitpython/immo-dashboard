@@ -160,7 +160,7 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 108 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 110 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
 Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
@@ -414,6 +414,13 @@ réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
 \code{stop} pouvait viser un programme ayant repris le numéro de processus.
 Chacun a maintenant son test.
 
+Le déploiement Docker rejoué sur ce PC a révélé un défaut plus discret : les
+gros téléchargements se figeaient dans le conteneur, car Docker envoie des
+paquets de 1\,500 octets quand un VPN ou un partage de connexion en accepte
+moins. L'image se construit désormais avec le réseau de la machine, et les
+conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prend
+7 minutes, puis 8 secondes pour une relance sans téléchargement.
+
 \begin{table}[h]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L L@{}}
@@ -423,6 +430,7 @@ Situation provoquée & Comportement \\
 Docker absent ou arrêté & Bascule en mode local, avec un message. \\
 Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
 Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
+Image Docker impossible à construire & Trois essais, puis bascule en mode local. \\
 Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
 Connexion coupée pendant un téléchargement & Réessaie jusqu'à trois fois. \\
 API des contours en panne & Ventes à jour, derniers contours connus. \\
@@ -465,7 +473,7 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 108 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 110 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
 l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
@@ -604,7 +612,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 108 tests. \\
+\code{pytest} & Lance les 110 tests. \\
 \bottomrule
 \end{tabularx}
 \end{table}
