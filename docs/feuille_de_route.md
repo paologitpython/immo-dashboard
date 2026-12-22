@@ -199,6 +199,7 @@ points, le projet fait volontairement autrement.
 | Indicateurs calculés à l'avance | Calcul à chaque clic dans le dashboard | Le dashboard lit 2 Mo au lieu de 700 000 ventes : il tient dans 512 Mo de mémoire |
 | Ventes d'un seul logement uniquement | Répartir le prix d'une vente groupée | Le prix porte sur toute la vente : le répartir serait inventer des données |
 | Médiane et quartiles | Moyenne | Quelques biens d'exception tirent la moyenne vers le haut |
+| Variation des prix à répartition constante des ventes | Comparer les médianes brutes de deux années | La médiane régionale monte de 1,9 % entre 2021 et 2025 parce que Paris pèse plus dans les ventes, alors qu'aucun département n'est en hausse ; à répartition constante, elle baisse de 7,1 % |
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
 | Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
 | Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer chez l'évaluateur quoi qu'il arrive |
@@ -214,9 +215,10 @@ points, le projet fait volontairement autrement.
 |---|---|
 | L'API Géo ne répond pas (constaté pendant la recette : 2 fichiers sur 8 en échec) | Les contours ne sont pas bloquants : reprise des derniers contours connus, délai d'attente limité à 60 secondes |
 | data.gouv.fr change l'adresse ou le format des fichiers | Contrôle des colonnes à l'extraction ; surveillance mensuelle (`sources.yml`) ; instantané de secours |
+| La source retire l'année la plus ancienne (elle n'en garde que cinq) | Une année absente pour tous les départements est signalée et ignorée, sans bloquer le pipeline |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
 | Docker absent ou arrêté | Bascule en mode local |
-| Python trop ancien ou trop récent | `deploy.sh` cherche une version 3.11 à 3.14 et explique quoi installer |
+| Python trop ancien ou trop récent | `deploy.sh` cherche une version 3.12 à 3.14 et explique quoi installer |
 | Script enregistré avec des fins de ligne Windows | `.gitattributes` impose LF ; un test le vérifie |
 | Render gratuit : mise en veille après 15 minutes | Le premier affichage prend environ une minute ; précisé dans le README |
