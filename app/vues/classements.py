@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 import composants
@@ -128,12 +129,14 @@ with onglet_variation:
             variation["texte_fin"] = variation["prix_m2_median_fin"].map(formats.euros_m2)
             survol = {"texte_debut": annee_debut, "texte_fin": annee_fin}
 
-            gauche, droite = st.columns(2, gap="large")
-            with gauche:
-                st.subheader("Les plus fortes hausses", anchor=False)
+            def classement(titre: str, lignes: pd.DataFrame, si_vide: str) -> None:
+                st.subheader(titre, anchor=False)
+                if lignes.empty:
+                    st.info(si_vide)
+                    return
                 st.plotly_chart(
                     graphiques.barres_horizontales(
-                        variation.head(nombre),
+                        lignes.head(nombre),
                         "libelle",
                         "variation",
                         format_valeur=formats.pourcentage,
@@ -141,17 +144,21 @@ with onglet_variation:
                     ),
                     config=graphiques.CONFIG_PLOTLY,
                 )
+
+            # Une zone en baisse ne figure jamais parmi les hausses, même
+            # quand tous les prix du territoire reculent (et inversement).
+            gauche, droite = st.columns(2, gap="large")
+            with gauche:
+                classement(
+                    "Les plus fortes hausses",
+                    variation[variation["variation"] > 0],
+                    f"Aucune zone en hausse entre {annee_debut} et {annee_fin}.",
+                )
             with droite:
-                st.subheader("Les plus fortes baisses", anchor=False)
-                st.plotly_chart(
-                    graphiques.barres_horizontales(
-                        variation.tail(nombre).iloc[::-1],
-                        "libelle",
-                        "variation",
-                        format_valeur=formats.pourcentage,
-                        donnees_survol=survol,
-                    ),
-                    config=graphiques.CONFIG_PLOTLY,
+                classement(
+                    "Les plus fortes baisses",
+                    variation[variation["variation"] < 0].iloc[::-1],
+                    f"Aucune zone en baisse entre {annee_debut} et {annee_fin}.",
                 )
 
             tableau = variation[
