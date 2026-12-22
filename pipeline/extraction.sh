@@ -92,18 +92,23 @@ telecharger() {
     local destination="$2"
     local delai="$3"
     local partiel="${destination}.partiel"
-    local code_http
+    local code_http essai
 
-    if code_http="$(curl --fail --location --silent --show-error \
-            --retry 2 --retry-delay 2 \
-            --connect-timeout 15 --max-time "$delai" \
-            --write-out '%{http_code}' \
-            --output "$partiel" "$url")"; then
-        mv "$partiel" "$destination"
-        return 0
-    fi
-    rm -f "$partiel"
-    [[ "$code_http" == "404" ]] && return 4
+    # « curl --retry » ne réessaie ni une connexion refusée ni une connexion
+    # coupée. Sur 48 fichiers, un tel incident n'est pas rare : on réessaie
+    # donc ici, quelle que soit l'erreur, sauf si le fichier n'existe pas.
+    for essai in 1 2 3; do
+        if code_http="$(curl --fail --location --silent --show-error \
+                --connect-timeout 15 --max-time "$delai" \
+                --write-out '%{http_code}' \
+                --output "$partiel" "$url")"; then
+            mv "$partiel" "$destination"
+            return 0
+        fi
+        rm -f "$partiel"
+        [[ "$code_http" != "404" ]] || return 4
+        [[ "$essai" -eq 3 ]] || sleep "$essai"
+    done
     return 1
 }
 

@@ -240,6 +240,25 @@ def test_extraction_telecharge_verifie_et_inventorie(tmp_path: Path, serveur) ->
     assert manifeste["contours"]["lignes"] == "1"
 
 
+def test_extraction_reessaie_apres_une_coupure(tmp_path: Path, serveur, monkeypatch) -> None:
+    """Une connexion coupée une fois ne doit pas faire échouer tout le pipeline."""
+    _, port = serveur
+    repondre = ServeurSilencieux.do_GET
+    demandes: list[str] = []
+
+    def couper_la_premiere_fois(self) -> None:
+        demandes.append(self.path)
+        if demandes.count(self.path) == 1:
+            self.close_connection = True  # raccroche sans répondre
+        else:
+            repondre(self)
+
+    monkeypatch.setattr(ServeurSilencieux, "do_GET", couper_la_premiere_fois)
+    resultat = bash("pipeline/extraction.sh", env=environnement_extraction(tmp_path, port, "94"))
+    assert resultat.returncode == 0, resultat.stderr
+    assert {ligne["type"] for ligne in lire_manifeste(tmp_path)} == {"dvf", "contours"}
+
+
 def test_extraction_reutilise_les_fichiers_valides(tmp_path: Path, serveur) -> None:
     _, port = serveur
     env = environnement_extraction(tmp_path, port, "94")
