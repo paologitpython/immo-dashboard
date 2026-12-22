@@ -7,6 +7,7 @@ combinaisons de filtres.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -64,6 +65,20 @@ def test_vue_ensemble_affiche_les_chiffres_cles() -> None:
     libelles = [indicateur.label for indicateur in application.metric]
     assert "Prix médian au m²" in libelles
     assert "Ventes analysées" in libelles
+
+
+def figures(application: AppTest) -> list[dict]:
+    return [json.loads(graphique.proto.spec) for graphique in application.get("plotly_chart")]
+
+
+def test_une_baisse_n_est_jamais_classee_parmi_les_hausses() -> None:
+    # Tous les arrondissements parisiens reculent entre 2021 et 2025.
+    application = lancer("vues/classements.py", ("75", "Appartement", "Toute la période"))
+    assert "Aucune zone en hausse entre 2021 et 2025." in [i.value for i in application.info]
+    # Deux graphiques de niveau de prix, et un seul de variation.
+    *_, baisses = figures(application)
+    assert len(figures(application)) == 3
+    assert all(texte.startswith("-") for texte in baisses["data"][0]["text"])
 
 
 def test_filtres_communs_presents() -> None:
