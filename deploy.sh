@@ -132,13 +132,15 @@ arreter_docker() {
     fi
 }
 
+construire_image() {
+    log_info "Construction de l'image Docker (quelques minutes la première fois)…"
+    reessayer 3 "${COMPOSE[@]}" build
+}
+
 deployer_docker() {
     local options_run=(--rm)
     # Sans terminal (intégration continue), Compose ne doit pas en demander un.
     [[ -t 0 ]] || options_run+=(-T)
-
-    log_info "Construction de l'image Docker (quelques minutes la première fois)…"
-    "${COMPOSE[@]}" build || abandonner "La construction de l'image a échoué."
 
     if [[ "$LANCER_PIPELINE" -eq 1 ]]; then
         log_info "Exécution du pipeline de données dans un conteneur…"
@@ -235,16 +237,27 @@ preparer_venv() {
         log_info "Dépendances déjà installées."
     else
         log_info "Installation des dépendances Python…"
-        python -m pip install --quiet --upgrade pip
-        python -m pip install --quiet -r "${RACINE}/requirements.txt" \
+        export PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
+        python -m pip install --quiet --upgrade pip \
+            || log_alerte "Mise à jour de pip impossible : la version présente est conservée."
+        reessayer 3 python -m pip install --quiet -r "${RACINE}/requirements.txt" \
             || abandonner "L'installation des dépendances a échoué (réseau ? droits d'écriture ?)."
         echo "$empreinte" > "$temoin"
         log_ok "Dépendances installées."
     fi
 }
 
+# Le numéro enregistré ne suffit pas : après un redémarrage de la machine, le
+# système peut l'avoir donné à un autre programme, qu'il ne faut pas arrêter.
 instance_locale_active() {
-    [[ -f "$FICHIER_PID" ]] && kill -0 "$(cat "$FICHIER_PID")" 2>/dev/null
+    local pid
+    [[ -f "$FICHIER_PID" ]] || return 1
+    pid="$(cat "$FICHIER_PID")"
+    kill -0 "$pid" 2>/dev/null || return 1
+    case "$(commande_du_processus "$pid")" in
+        *streamlit*main.py*) return 0 ;;
+        *)                   return 1 ;;
+    esac
 }
 
 arreter_local() {
@@ -280,6 +293,8 @@ deployer_local() {
     fi
 
     mkdir -p "$DOSSIER_EXECUTION"
+    # Dès que Streamlit est lancé, Ctrl+C doit l'arrêter avec le script.
+    trap 'echo; arreter_local; exit 0' INT TERM
     local essai=1 pid etat
     while true; do
         log_info "Démarrage de Streamlit sur le port ${PORT}…"
@@ -387,8 +402,11 @@ case "$COMMANDE" in
 esac
 
 # Tout ce qui s'affiche est aussi ajouté au journal de déploiement.
+# Ctrl+C est envoyé à tous les programmes du terminal : « tee » doit l'ignorer,
+# sinon il s'arrête le premier et le script ne peut plus rien écrire ni
+# terminer proprement. Il s'arrête de lui-même à la fin du script.
 mkdir -p "$DOSSIER_LOGS"
-exec > >(tee -a "${DOSSIER_LOGS}/deploy.log") 2>&1
+exec > >(trap '' INT TERM; exec tee -i -a "${DOSSIER_LOGS}/deploy.log") 2>&1
 
 log_info "=== Déploiement immo-dashboard ($(detecter_os), $(uname -m)) ==="
 
@@ -416,6 +434,7 @@ case "$ADRESSE_ECOUTE" in
 esac
 
 # 2. Choix du mode.
+MODE_DEMANDE="$MODE"
 if [[ "$MODE" == "auto" ]]; then
     if docker_disponible && detecter_compose; then
         MODE="docker"
@@ -430,6 +449,15 @@ elif [[ "$MODE" == "docker" ]]; then
         abandonner "Mode docker impossible. Essayez : ./deploy.sh local"
     fi
     detecter_compose || abandonner "Docker Compose est introuvable : https://docs.docker.com/compose/install/"
+fi
+
+# L'image se construit avant d'arrêter l'instance en place : un échec ne coupe
+# pas un dashboard qui fonctionne. En mode auto, le mode local prend le relais.
+if [[ "$MODE" == "docker" ]] && ! construire_image; then
+    [[ "$MODE_DEMANDE" == "auto" ]] \
+        || abandonner "La construction de l'image a échoué. Essayez : ./deploy.sh local"
+    log_alerte "La construction de l'image a échoué : bascule en mode local."
+    MODE="local"
 fi
 
 # 3. Une instance précédente est arrêtée : relancer le script ne crée pas
@@ -458,7 +486,6 @@ else
     if [[ "$DETACHE" -eq 0 ]]; then
         # Le script reste au premier plan : Ctrl+C arrête le dashboard.
         log_info "Appuyez sur Ctrl+C pour arrêter le dashboard."
-        trap 'echo; arreter_local; exit 0' INT TERM
         wait "$(cat "$FICHIER_PID")" 2>/dev/null || true
         arreter_local
     fi

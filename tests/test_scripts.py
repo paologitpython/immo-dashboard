@@ -28,6 +28,7 @@ SCRIPTS = [
     "deploy.sh",
     "pipeline/extraction.sh",
     "pipeline/run_pipeline.sh",
+    "scripts/build_rapport.sh",
     "scripts/lib.sh",
     "scripts/entrypoint.sh",
     "scripts/healthcheck.sh",

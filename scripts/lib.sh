@@ -77,6 +77,16 @@ detecter_os() {
     esac
 }
 
+# commande_du_processus <pid> : ligne de commande complète d'un processus.
+# Linux et Git Bash la donnent dans /proc ; macOS n'a pas /proc mais « ps ».
+commande_du_processus() {
+    if [[ -r "/proc/$1/cmdline" ]]; then
+        tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null || true
+    else
+        ps -p "$1" -o command= 2>/dev/null || true
+    fi
+}
+
 # Taille d'un fichier en octets (« stat » n'a pas les mêmes options partout).
 taille_fichier() {
     wc -c < "$1" | tr -d '[:space:]'
@@ -121,12 +131,42 @@ charger_env() {
 
 # --- Réseau -------------------------------------------------------------------
 
+# reessayer <nombre d'essais> <commande...> : relance une commande qui dépend
+# du réseau jusqu'à ce qu'elle réussisse. Code retour 1 si tout a échoué.
+reessayer() {
+    local essais="$1" essai=1
+    shift
+    until "$@"; do
+        (( essai < essais )) || return 1
+        essai=$(( essai + 1 ))
+        log_alerte "Échec (réseau instable ?) : nouvel essai ${essai}/${essais}."
+        sleep 2
+    done
+}
+
 # port_est_libre <port> : vrai si rien n'écoute sur ce port en local.
 # « /dev/tcp » est une fonctionnalité de Bash lui-même : aucun outil externe
 # (lsof, ss, netstat) n'est requis, donc le test marche sur les trois systèmes.
+#
+# Un port ouvert accepte la connexion en quelques millisecondes. Un port fermé
+# la refuse aussitôt, sauf sur certains réseaux (WSL 2 en mode « mirrored »,
+# pare-feu) où la demande reste sans réponse plus de deux minutes : après
+# deux secondes de silence, on conclut donc que personne n'écoute.
 port_est_libre() {
     local port="$1"
-    if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+    local sonde essais=0
+    (exec 3<>"/dev/tcp/127.0.0.1/${port}") >/dev/null 2>&1 &
+    sonde=$!
+    while kill -0 "$sonde" 2>/dev/null; do
+        if (( essais >= 20 )); then
+            kill "$sonde" 2>/dev/null || true
+            wait "$sonde" 2>/dev/null || true
+            return 0
+        fi
+        sleep 0.1
+        essais=$(( essais + 1 ))
+    done
+    if wait "$sonde" 2>/dev/null; then
         return 1
     fi
     return 0
@@ -155,8 +195,9 @@ attendre_http() {
     local url="$1"
     local delai="${2:-60}"
     local pid="${3:-}"
-    local ecoule=0
-    while (( ecoule < delai )); do
+    # SECONDS compte le temps réel : une tentative peut durer jusqu'à 3 s.
+    local fin=$(( SECONDS + delai ))
+    while (( SECONDS < fin )); do
         if curl --fail --silent --show-error --max-time 3 --output /dev/null "$url" 2>/dev/null; then
             return 0
         fi
@@ -164,7 +205,6 @@ attendre_http() {
             return 2
         fi
         sleep 1
-        ecoule=$(( ecoule + 1 ))
     done
     return 1
 }
