@@ -132,13 +132,15 @@ arreter_docker() {
     fi
 }
 
+construire_image() {
+    log_info "Construction de l'image Docker (quelques minutes la première fois)…"
+    reessayer 3 "${COMPOSE[@]}" build
+}
+
 deployer_docker() {
     local options_run=(--rm)
     # Sans terminal (intégration continue), Compose ne doit pas en demander un.
     [[ -t 0 ]] || options_run+=(-T)
-
-    log_info "Construction de l'image Docker (quelques minutes la première fois)…"
-    "${COMPOSE[@]}" build || abandonner "La construction de l'image a échoué."
 
     if [[ "$LANCER_PIPELINE" -eq 1 ]]; then
         log_info "Exécution du pipeline de données dans un conteneur…"
@@ -235,8 +237,10 @@ preparer_venv() {
         log_info "Dépendances déjà installées."
     else
         log_info "Installation des dépendances Python…"
-        python -m pip install --quiet --upgrade pip
-        python -m pip install --quiet -r "${RACINE}/requirements.txt" \
+        export PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
+        python -m pip install --quiet --upgrade pip \
+            || log_alerte "Mise à jour de pip impossible : la version présente est conservée."
+        reessayer 3 python -m pip install --quiet -r "${RACINE}/requirements.txt" \
             || abandonner "L'installation des dépendances a échoué (réseau ? droits d'écriture ?)."
         echo "$empreinte" > "$temoin"
         log_ok "Dépendances installées."
@@ -430,6 +434,7 @@ case "$ADRESSE_ECOUTE" in
 esac
 
 # 2. Choix du mode.
+MODE_DEMANDE="$MODE"
 if [[ "$MODE" == "auto" ]]; then
     if docker_disponible && detecter_compose; then
         MODE="docker"
@@ -444,6 +449,15 @@ elif [[ "$MODE" == "docker" ]]; then
         abandonner "Mode docker impossible. Essayez : ./deploy.sh local"
     fi
     detecter_compose || abandonner "Docker Compose est introuvable : https://docs.docker.com/compose/install/"
+fi
+
+# L'image se construit avant d'arrêter l'instance en place : un échec ne coupe
+# pas un dashboard qui fonctionne. En mode auto, le mode local prend le relais.
+if [[ "$MODE" == "docker" ]] && ! construire_image; then
+    [[ "$MODE_DEMANDE" == "auto" ]] \
+        || abandonner "La construction de l'image a échoué. Essayez : ./deploy.sh local"
+    log_alerte "La construction de l'image a échoué : bascule en mode local."
+    MODE="local"
 fi
 
 # 3. Une instance précédente est arrêtée : relancer le script ne crée pas

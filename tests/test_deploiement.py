@@ -122,6 +122,36 @@ def test_ctrl_c_arrete_le_dashboard(copie: Path) -> None:
             os.kill(pid, signal.SIGKILL)
 
 
+def simuler_docker_sans_construction(projet: Path) -> None:
+    """Un Docker qui répond, mais dont toutes les constructions échouent."""
+    (projet.parent / "bin" / "docker").write_text(
+        '#!/bin/sh\ncase "$*" in *build*) echo tentative >> "$TEMOIN"; exit 1 ;; esac\n',
+        encoding="utf-8",
+    )
+
+
+def test_mode_auto_bascule_en_local_si_l_image_ne_se_construit_pas(
+    copie: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temoin = copie.parent / "constructions"
+    monkeypatch.setenv("TEMOIN", str(temoin))
+    simuler_docker_sans_construction(copie)
+    script = lancer_deploy(copie, "--detache", "--sans-pipeline", "--port", "18701")
+    try:
+        assert script.wait(timeout=90) == 0, (copie / "sortie.txt").read_text(encoding="utf-8")
+        assert temoin.read_text().count("tentative") == 3
+        assert "bascule en mode local" in (copie / "sortie.txt").read_text(encoding="utf-8")
+    finally:
+        lancer_deploy(copie, "stop").wait(timeout=30)
+
+
+def test_mode_docker_explicite_ne_bascule_pas(copie: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEMOIN", str(copie.parent / "constructions"))
+    simuler_docker_sans_construction(copie)
+    assert lancer_deploy(copie, "docker").wait(timeout=60) == 1
+    assert not (copie / ".run").exists()
+
+
 def test_stop_epargne_un_programme_qui_a_repris_le_numero(copie: Path) -> None:
     """Après un redémarrage, le numéro noté dans .run peut désigner autre chose."""
     with subprocess.Popen(["sleep", "60"]) as etranger:

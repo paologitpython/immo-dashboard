@@ -13,11 +13,15 @@ FROM python:3.12-slim
 
 # - pas de fichiers .pyc ni de cache pip : image plus petite ;
 # - sortie Python non tamponnée : les logs apparaissent tout de suite ;
+# - pip patiente et réessaie : une connexion lente ne doit pas interrompre
+#   la construction ;
 # - HOME=/tmp : l'utilisateur de l'application n'a pas de dossier personnel.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=60 \
+    PIP_RETRIES=10 \
     HOME=/tmp \
     PORT=8501 \
     IMMO_DATA_DIR=/donnees \

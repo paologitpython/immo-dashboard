@@ -131,6 +131,19 @@ charger_env() {
 
 # --- Réseau -------------------------------------------------------------------
 
+# reessayer <nombre d'essais> <commande...> : relance une commande qui dépend
+# du réseau jusqu'à ce qu'elle réussisse. Code retour 1 si tout a échoué.
+reessayer() {
+    local essais="$1" essai=1
+    shift
+    until "$@"; do
+        (( essai < essais )) || return 1
+        essai=$(( essai + 1 ))
+        log_alerte "Échec (réseau instable ?) : nouvel essai ${essai}/${essais}."
+        sleep 2
+    done
+}
+
 # port_est_libre <port> : vrai si rien n'écoute sur ce port en local.
 # « /dev/tcp » est une fonctionnalité de Bash lui-même : aucun outil externe
 # (lsof, ss, netstat) n'est requis, donc le test marche sur les trois systèmes.
