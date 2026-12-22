@@ -40,8 +40,10 @@ WORKDIR /app
 
 # Les dépendances d'abord : tant que requirements.txt ne change pas, Docker
 # réutilise cette couche et ne réinstalle rien quand seul le code change.
+# Les tests livrés avec les bibliothèques (68 Mo) ne servent pas ici.
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install -r requirements.txt \
+    && find /usr/local/lib/python3.12/site-packages -type d -name tests -prune -exec rm -rf {} +
 
 # Le code appartient à root et reste en lecture seule pour l'application.
 COPY .streamlit ./.streamlit
