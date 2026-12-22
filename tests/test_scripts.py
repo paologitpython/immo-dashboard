@@ -250,6 +250,33 @@ def test_extraction_echoue_si_un_fichier_manque(tmp_path: Path, serveur) -> None
     assert "Extraction incomplète" in resultat.stderr
 
 
+def test_extraction_ignore_une_annee_que_la_source_ne_publie_plus(tmp_path: Path, serveur) -> None:
+    """data.gouv.fr ne garde que cinq années : la plus ancienne finit par disparaître."""
+    _, port = serveur
+    env = {**environnement_extraction(tmp_path, port, "94"), "ANNEES": "2020,2025"}
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 0, resultat.stderr
+    assert "ignorées : 2020" in resultat.stderr
+    assert (tmp_path / "data" / "raw" / "dvf" / "dvf_2025_94.csv.gz").exists()
+
+
+def test_extraction_echoue_si_aucune_annee_n_est_publiee(tmp_path: Path, serveur) -> None:
+    _, port = serveur
+    env = {**environnement_extraction(tmp_path, port, "94"), "ANNEES": "2019,2020"}
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 1
+    assert "Aucune des années demandées" in resultat.stderr
+
+
+def test_extraction_echoue_si_la_source_est_injoignable(tmp_path: Path, serveur) -> None:
+    _, port = serveur
+    env = environnement_extraction(tmp_path, port, "94")
+    env["URL_DVF"] = "file:///hors-service"
+    resultat = bash("pipeline/extraction.sh", env=env)
+    assert resultat.returncode == 1
+    assert "Extraction incomplète" in resultat.stderr
+
+
 def test_extraction_rejette_un_fichier_sans_les_colonnes_attendues(tmp_path: Path, serveur) -> None:
     _, port = serveur
     resultat = bash("pipeline/extraction.sh", env=environnement_extraction(tmp_path, port, "93"))
