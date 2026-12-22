@@ -406,7 +406,7 @@ esac
 # sinon il s'arrête le premier et le script ne peut plus rien écrire ni
 # terminer proprement. Il s'arrête de lui-même à la fin du script.
 mkdir -p "$DOSSIER_LOGS"
-exec > >(trap '' INT TERM; exec tee -a "${DOSSIER_LOGS}/deploy.log") 2>&1
+exec > >(trap '' INT TERM; exec tee -i -a "${DOSSIER_LOGS}/deploy.log") 2>&1
 
 log_info "=== Déploiement immo-dashboard ($(detecter_os), $(uname -m)) ==="
 
