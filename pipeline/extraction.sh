@@ -82,6 +82,8 @@ done
 
 # --- Fonctions ----------------------------------------------------------------
 
+DELAI_FIGE="${DELAI_FIGE:-10}"
+
 # telecharger <url> <destination> <durée maximale en secondes>
 # Écrit d'abord dans un fichier « .partiel », renommé seulement si le
 # téléchargement réussit : une coupure réseau ne laisse jamais un fichier
@@ -97,9 +99,12 @@ telecharger() {
     # « curl --retry » ne réessaie ni une connexion refusée ni une connexion
     # coupée. Sur 48 fichiers, un tel incident n'est pas rare : on réessaie
     # donc ici, quelle que soit l'erreur, sauf si le fichier n'existe pas.
-    for essai in 1 2 3; do
-        if code_http="$(curl --fail --location --silent --show-error \
-                --connect-timeout 15 --max-time "$delai" \
+    # Une connexion peut aussi se figer sans se couper : on l'abandonne dès
+    # qu'elle ne reçoit presque plus rien pendant DELAI_FIGE secondes.
+    for essai in 1 2 3 4 5; do
+        if code_http="$(curl --fail --location --silent \
+                --connect-timeout 10 --max-time "$delai" \
+                --speed-limit 100 --speed-time "$DELAI_FIGE" \
                 --write-out '%{http_code}' \
                 --output "$partiel" "$url")"; then
             mv "$partiel" "$destination"
@@ -107,7 +112,7 @@ telecharger() {
         fi
         rm -f "$partiel"
         [[ "$code_http" != "404" ]] || return 4
-        [[ "$essai" -eq 3 ]] || sleep "$essai"
+        [[ "$essai" -eq 5 ]] || sleep 1
     done
     return 1
 }
