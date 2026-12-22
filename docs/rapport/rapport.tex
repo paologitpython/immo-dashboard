@@ -105,7 +105,8 @@ de bord. Chaque obstacle de l'acheteur y trouve une réponse
 Obstacle pour l'acheteur & Réponse de l'application & Page \\
 \midrule
 Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
-Il ne sait pas quelles communes regarder & Prix de chaque commune, comparables d'un coup d'œil & Carte, Classements \\
+Il ne sait pas où son budget suffit & Budget et surface saisis : seules les zones accessibles restent affichées & Carte \\
+Il ne sait pas comparer les communes & Zones les plus chères, les moins chères, et leur rang & Classements \\
 Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
 Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
 Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites publiées & Données et méthode \\
@@ -118,11 +119,11 @@ Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites pub
 \textbf{Un exemple.} Camille dispose de 320\,000~€ et hésite entre un
 appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
 budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
-second. En filtrant sur 2025 et sur le type de bien, la page \og Classements
-\fg{} lui permet de repérer les zones dont le prix médian est inférieur à ce plafond : 286
-zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389 pour la
-maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes). Elle
-passe ainsi d'une intuition à une liste de communes à visiter. L'application
+second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui ne garde
+que les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
+en 2025, 286 zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389
+pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes).
+Elle passe ainsi d'une intuition à une liste de communes à visiter. L'application
 situe un budget ; elle n'estime pas un bien précis, dont l'état ou l'étage ne
 figurent pas dans les données.
 
@@ -159,7 +160,7 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 106 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 108 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
 Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
@@ -311,14 +312,14 @@ le nettoyage est vérifiable.
 
 L'application Streamlit compte six pages et trois filtres communs. Elle
 répond à la question d'un acheteur, \og où puis-je acheter avec mon
-budget ?\fg{}, sans qu'il ait de question à saisir : c'est un tableau de bord,
-pas un assistant.
+budget ?\fg{}, avec deux nombres à saisir : c'est un tableau de bord, pas un
+assistant.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.80\linewidth]{../images/carte.png}
-\caption{La page \og Carte \fg{} : 1\,235 communes et arrondissements colorés
-selon le prix médian au m².}
+\caption{La page \og Carte \fg{} : les zones où 320\,000~€ suffisent pour un
+appartement de 45~m² en 2025. Paris apparaît en creux.}
 \label{fig:carte}
 \end{figure}
 
@@ -464,7 +465,7 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 106 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 108 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
 l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
@@ -603,7 +604,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 106 tests. \\
+\code{pytest} & Lance les 108 tests. \\
 \bottomrule
 \end{tabularx}
 \end{table}
