@@ -69,19 +69,8 @@ case "$DEPUIS" in
 esac
 
 # --- Choix de l'interpréteur Python -------------------------------------------
-# Dans un environnement virtuel activé, « python » est le bon interpréteur
-# sur tous les systèmes (sous Windows, « python3 » n'existe pas toujours).
-if [[ -z "${PYTHON:-}" ]]; then
-    if [[ -n "${VIRTUAL_ENV:-}" ]] && commande_existe python; then
-        PYTHON="python"
-    elif commande_existe python3; then
-        PYTHON="python3"
-    elif commande_existe python; then
-        PYTHON="python"
-    else
-        abandonner "Python est introuvable. Lancez ./deploy.sh, qui prépare l'environnement." 20
-    fi
-fi
+choisir_python "$RACINE" \
+    || abandonner "Python est introuvable. Lancez ./deploy.sh, qui prépare l'environnement." 20
 
 if ! "$PYTHON" -c "import pandas, pyarrow, shapely" 2>/dev/null; then
     abandonner "Les bibliothèques Python manquent pour « ${PYTHON} ». Lancez ./deploy.sh ou : pip install -r requirements.txt" 20

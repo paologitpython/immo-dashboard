@@ -137,6 +137,18 @@ def test_empreinte_sha256(tmp_path: Path) -> None:
     )
 
 
+def test_python_du_venv_choisi_sans_activation(tmp_path: Path) -> None:
+    """Après ./deploy.sh local, le pipeline se lance seul sans activer .venv."""
+    python = tmp_path / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    code = f'unset PYTHON VIRTUAL_ENV; choisir_python "{tmp_path}"; echo "$PYTHON"'
+    assert fonction_lib(code).stdout.strip() == str(python)
+    # Un choix explicite reste prioritaire.
+    code = f'PYTHON=mon-python; choisir_python "{tmp_path}"; echo "$PYTHON"'
+    assert fonction_lib(code).stdout.strip() == "mon-python"
+
+
 # --- Extraction contre un faux serveur --------------------------------------------
 
 
