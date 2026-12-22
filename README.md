@@ -92,16 +92,9 @@ prendre une minute.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    S[("Données publiques<br/>DVF, API Géo")] -->|"Extraction<br/>Bash"| R["Données brutes"]
-    R -->|"Nettoyage<br/>Python"| C["Données nettoyées"]
-    C -->|"Transformation<br/>Python"| F["Indicateurs"]
-    F --> D["Tableau de bord<br/>Streamlit"]
-    X["Données de secours"] -.->|"si besoin"| D
-    D ~~~ E["&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;"]
-    style E fill:none,stroke:none
-```
+<div align="center">
+<img src="docs/images/architecture.png" alt="Des données publiques au tableau de bord : extraction, nettoyage, transformation, exposition" width="850">
+</div>
 
 | Étape | Fichier | Rôle |
 |---|---|---|
