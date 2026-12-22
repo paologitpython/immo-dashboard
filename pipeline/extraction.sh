@@ -184,6 +184,7 @@ liste_annees="$(echo "$ANNEES" | tr ',' ' ')"
 
 date_extraction="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 manifeste_temporaire="${MANIFESTE}.partiel"
+trap 'rm -f "$manifeste_temporaire"' EXIT
 echo "fichier,type,source,octets,lignes,sha256,statut,date_extraction" > "$manifeste_temporaire"
 
 nb_ok=0
@@ -248,12 +249,9 @@ for departement in $liste_departements; do
     fi
 done
 
-mv "$manifeste_temporaire" "$MANIFESTE"
-
 # Bilan : awk additionne la colonne « lignes » des fichiers DVF du manifeste.
-total_lignes="$(awk -F',' '$2 == "dvf" { somme += $5 } END { print somme + 0 }' "$MANIFESTE")"
+total_lignes="$(awk -F',' '$2 == "dvf" { somme += $5 } END { print somme + 0 }' "$manifeste_temporaire")"
 log_info "Bilan : ${nb_ok} fichiers valides, ${nb_echecs} échecs, ${total_lignes} lignes DVF brutes"
-log_info "Manifeste : ${MANIFESTE}"
 
 if [[ "$nb_echecs" -gt 0 ]]; then
     abandonner "Extraction incomplète : ${nb_echecs} fichier(s) de ventes manquant(s)." 1
@@ -261,6 +259,12 @@ fi
 if [[ "$nb_ventes" -eq 0 ]]; then
     abandonner "Aucune des années demandées (${ANNEES}) n'est publiée par la source." 1
 fi
+
+# Le nettoyage lit les fichiers inscrits au manifeste, et eux seuls : il n'est
+# remplacé qu'après une extraction réussie.
+mv "$manifeste_temporaire" "$MANIFESTE"
+log_info "Manifeste : ${MANIFESTE}"
+
 if [[ -n "$annees_absentes" ]]; then
     log_alerte "Années non publiées par la source, ignorées :${annees_absentes}. Ajustez ANNEES dans .env."
 fi
