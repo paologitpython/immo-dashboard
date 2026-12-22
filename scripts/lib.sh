@@ -77,6 +77,25 @@ detecter_os() {
     esac
 }
 
+# avec_delai <secondes> <commande...> : arrête la commande si elle dépasse le
+# délai, avec le code retour 124. « timeout » n'existe pas sur macOS.
+avec_delai() {
+    local limite=$(( $1 * 10 )) attente=0 pid
+    shift
+    "$@" &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if (( attente >= limite )); then
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            return 124
+        fi
+        sleep 0.1
+        attente=$(( attente + 1 ))
+    done
+    wait "$pid"
+}
+
 # commande_du_processus <pid> : ligne de commande complète d'un processus.
 # Linux et Git Bash la donnent dans /proc ; macOS n'a pas /proc mais « ps ».
 commande_du_processus() {
@@ -153,23 +172,14 @@ reessayer() {
 # pare-feu) où la demande reste sans réponse plus de deux minutes : après
 # deux secondes de silence, on conclut donc que personne n'écoute.
 port_est_libre() {
-    local port="$1"
-    local sonde essais=0
-    (exec 3<>"/dev/tcp/127.0.0.1/${port}") >/dev/null 2>&1 &
-    sonde=$!
-    while kill -0 "$sonde" 2>/dev/null; do
-        if (( essais >= 20 )); then
-            kill "$sonde" 2>/dev/null || true
-            wait "$sonde" 2>/dev/null || true
-            return 0
-        fi
-        sleep 0.1
-        essais=$(( essais + 1 ))
-    done
-    if wait "$sonde" 2>/dev/null; then
+    if avec_delai 2 ouvrir_port "$1" >/dev/null 2>&1; then
         return 1
     fi
     return 0
+}
+
+ouvrir_port() {
+    exec 3<>"/dev/tcp/127.0.0.1/$1"
 }
 
 # premier_port_libre <port de départ> : essaie le port demandé puis les 20
@@ -198,7 +208,8 @@ attendre_http() {
     # SECONDS compte le temps réel : une tentative peut durer jusqu'à 3 s.
     local fin=$(( SECONDS + delai ))
     while (( SECONDS < fin )); do
-        if curl --fail --silent --show-error --max-time 3 --output /dev/null "$url" 2>/dev/null; then
+        # Le dashboard est sur cette machine : ne jamais passer par un proxy.
+        if curl --noproxy '*' --fail --silent --show-error --max-time 3 --output /dev/null "$url" 2>/dev/null; then
             return 0
         fi
         if [[ -n "$pid" ]] && ! kill -0 "$pid" 2>/dev/null; then

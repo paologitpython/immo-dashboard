@@ -15,7 +15,11 @@ name: immo-dashboard
 # réseau de la machine, et les conteneurs envoient des paquets plus petits.
 x-construction: &construction
   context: .
-  network: host
+  network: "${RESEAU_CONSTRUCTION:-host}"
+  args: &proxy
+    http_proxy: "${PROXY_HTTP:-}"
+    https_proxy: "${PROXY_HTTPS:-}"
+    no_proxy: "${PROXY_EXCLUSIONS:-}"
 
 services:
   app:
@@ -49,6 +53,7 @@ services:
     profiles: ["outils"]
     command: ["pipeline"]
     environment:
+      <<: *proxy
       DEPARTEMENTS: "${DEPARTEMENTS:-75,77,78,91,92,93,94,95}"
       ANNEES: "${ANNEES:-2021,2022,2023,2024,2025}"
     volumes:

@@ -10,7 +10,7 @@ set -euo pipefail
 PORT_TESTE="${1:-${PORT:-8501}}"
 
 # /_stcore/health est la route de santé fournie par Streamlit.
-if curl --fail --silent --max-time 4 --output /dev/null \
+if curl --noproxy '*' --fail --silent --max-time 4 --output /dev/null \
         "http://127.0.0.1:${PORT_TESTE}/_stcore/health"; then
     echo "OK : le dashboard répond sur le port ${PORT_TESTE}."
     exit 0
