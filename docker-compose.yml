@@ -9,9 +9,17 @@
 # =============================================================================
 name: immo-dashboard
 
+# Derrière un VPN, un partage de connexion ou WSL 2, le réseau n'accepte pas
+# toujours les paquets de 1500 octets que Docker envoie par défaut : les gros
+# téléchargements se figent sans message. L'image se construit donc avec le
+# réseau de la machine, et les conteneurs envoient des paquets plus petits.
+x-construction: &construction
+  context: .
+  network: host
+
 services:
   app:
-    build: .
+    build: *construction
     image: immo-dashboard:local
     restart: unless-stopped
     # adresse de la machine : port de la machine -> port du conteneur.
@@ -36,7 +44,7 @@ services:
   pipeline:
     # Même image, autre commande. Le profil « outils » évite que le pipeline
     # démarre avec un simple « docker compose up ».
-    build: .
+    build: *construction
     image: immo-dashboard:local
     profiles: ["outils"]
     command: ["pipeline"]
@@ -49,6 +57,11 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1400"
 
 volumes:
   # Volume géré par Docker plutôt que dossier de la machine monté dans le
