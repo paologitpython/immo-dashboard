@@ -280,6 +280,8 @@ deployer_local() {
     fi
 
     mkdir -p "$DOSSIER_EXECUTION"
+    # Dès que Streamlit est lancé, Ctrl+C doit l'arrêter avec le script.
+    trap 'echo; arreter_local; exit 0' INT TERM
     local essai=1 pid etat
     while true; do
         log_info "Démarrage de Streamlit sur le port ${PORT}…"
@@ -387,8 +389,11 @@ case "$COMMANDE" in
 esac
 
 # Tout ce qui s'affiche est aussi ajouté au journal de déploiement.
+# Ctrl+C est envoyé à tous les programmes du terminal : « tee » doit l'ignorer,
+# sinon il s'arrête le premier et le script ne peut plus rien écrire ni
+# terminer proprement. Il s'arrête de lui-même à la fin du script.
 mkdir -p "$DOSSIER_LOGS"
-exec > >(tee -a "${DOSSIER_LOGS}/deploy.log") 2>&1
+exec > >(trap '' INT TERM; exec tee -a "${DOSSIER_LOGS}/deploy.log") 2>&1
 
 log_info "=== Déploiement immo-dashboard ($(detecter_os), $(uname -m)) ==="
 
@@ -458,7 +463,6 @@ else
     if [[ "$DETACHE" -eq 0 ]]; then
         # Le script reste au premier plan : Ctrl+C arrête le dashboard.
         log_info "Appuyez sur Ctrl+C pour arrêter le dashboard."
-        trap 'echo; arreter_local; exit 0' INT TERM
         wait "$(cat "$FICHIER_PID")" 2>/dev/null || true
         arreter_local
     fi

@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import shutil
+import signal
 import socket
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
-from tests.test_scripts import fonction_lib
+from tests.test_scripts import RACINE, fonction_lib
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="Windows est couvert par le workflow de portabilité."
@@ -40,3 +46,77 @@ def test_attendre_http_respecte_son_delai() -> None:
     resultat = fonction_lib("attendre_http http://127.0.0.1:9/ 3")
     assert resultat.returncode == 1
     assert time.monotonic() - debut < 10
+
+
+# --- deploy.sh dans une copie jetable du projet -----------------------------------
+
+
+@pytest.fixture
+def copie(tmp_path: Path) -> Path:
+    """Copie du projet avec son propre .run et un « docker » toujours en panne.
+
+    Les tests ne touchent ainsi ni au dashboard ni aux conteneurs de la machine.
+    """
+    projet = tmp_path / "projet avec espace"
+    projet.mkdir()
+    for dossier in ("app", "pipeline", "scripts", ".streamlit", "data/secours"):
+        shutil.copytree(RACINE / dossier, projet / dossier)
+    for fichier in ("deploy.sh", "requirements.txt", ".env.example"):
+        shutil.copy2(RACINE / fichier, projet / fichier)
+
+    # Environnement virtuel factice : il réutilise le Python des tests, et son
+    # empreinte évite de réinstaller les dépendances.
+    activation = projet / ".venv" / "bin" / "activate"
+    activation.parent.mkdir(parents=True)
+    activation.write_text(f'PATH="{Path(sys.executable).parent}:$PATH"\n', encoding="utf-8")
+    empreinte = hashlib.sha256((projet / "requirements.txt").read_bytes()).hexdigest()
+    (projet / ".venv" / ".requirements.sha256").write_text(empreinte, encoding="utf-8")
+
+    faux_docker = tmp_path / "bin" / "docker"
+    faux_docker.parent.mkdir()
+    faux_docker.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    faux_docker.chmod(0o755)
+    return projet
+
+
+def lancer_deploy(projet: Path, *arguments: str) -> subprocess.Popen:
+    chemin = f"{projet.parent / 'bin'}{os.pathsep}{os.environ['PATH']}"
+    with open(projet / "sortie.txt", "w", encoding="utf-8") as sortie:
+        return subprocess.Popen(
+            ["./deploy.sh", *arguments],
+            cwd=projet,
+            env={**os.environ, "PATH": chemin, "NO_COLOR": "1"},
+            stdout=sortie,
+            stderr=subprocess.STDOUT,
+            # Groupe de processus à part, comme dans un terminal : un Ctrl+C
+            # y est envoyé à tous les programmes à la fois.
+            start_new_session=True,
+        )
+
+
+def processus_vivant(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_ctrl_c_arrete_le_dashboard(copie: Path) -> None:
+    script = lancer_deploy(copie, "local", "--sans-pipeline", "--port", "18501")
+    sortie = copie / "sortie.txt"
+    fin = time.monotonic() + 60
+    while "Appuyez sur Ctrl+C" not in sortie.read_text(encoding="utf-8"):
+        assert script.poll() is None and time.monotonic() < fin, sortie.read_text(encoding="utf-8")
+        time.sleep(0.2)
+    pid = int((copie / ".run" / "app.pid").read_text())
+    assert processus_vivant(pid)
+
+    os.killpg(script.pid, signal.SIGINT)
+    try:
+        assert script.wait(timeout=20) == 0
+        assert not processus_vivant(pid), "Streamlit tourne encore après Ctrl+C"
+        assert "Dashboard local arrêté" in sortie.read_text(encoding="utf-8")
+    finally:
+        if processus_vivant(pid):
+            os.kill(pid, signal.SIGKILL)
