@@ -70,19 +70,76 @@
 \vspace{0.6em}
 
 % =============================================================================
+\section{Problématique métier et réponse apportée}
+% =============================================================================
+
+\textbf{Le problème.} Acheter un logement en Île-de-France est une décision
+lourde, prise avec une information déséquilibrée. Les annonces affichent des
+prix \emph{demandés}, pas les prix réellement payés, et les écarts entre
+communes sont considérables : le mètre carré médian est 11 fois plus cher à
+Paris~6\textsuperscript{e} qu'à Beaumont-du-Gâtinais. Même au sein du
+Val-de-Marne, celui d'un appartement passait en 2025 de 2\,568~€ à
+Villeneuve-Saint-Georges à 8\,597~€ à Vincennes : une moyenne départementale
+ne suffit pas pour décider. L'acheteur risque donc de surpayer, ou d'écarter
+des communes pourtant à sa portée.
+
+L'information existe : l'État publie les ventes conclues. Mais elle est
+inutilisable telle quelle par un particulier : 40 fichiers, 2,4 millions de
+lignes, plusieurs lignes par vente et aucun prix au mètre carré. D'où notre
+problématique :
+
+\begin{center}
+\emph{Comment permettre à un particulier de savoir, sans compétence technique,
+où son budget lui permet d'acheter en Île-de-France, à partir des prix
+réellement payés ?}
+\end{center}
+
+\textbf{La réponse.} immo-dashboard transforme ces fichiers bruts en un tableau
+de bord. Chaque obstacle de l'acheteur y trouve une réponse
+(tableau~\ref{tab:probleme}).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}L L l@{}}
+\toprule
+Obstacle pour l'acheteur & Réponse de l'application & Page \\
+\midrule
+Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
+Il ne sait pas quelles communes regarder & Prix de chaque commune, comparables d'un coup d'œil & Carte, Classements \\
+Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
+Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
+Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites publiées & Données et méthode \\
+\bottomrule
+\end{tabularx}
+\caption{Des obstacles de l'acheteur aux pages du tableau de bord.}
+\label{tab:probleme}
+\end{table}
+
+\textbf{Un exemple.} Camille dispose de 320\,000~€ et hésite entre un
+appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
+budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
+second. En filtrant sur 2025 et sur le type de bien, la page \og Classements
+\fg{} lui permet de repérer les zones dont le prix médian est inférieur à ce plafond : 286
+zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389 pour la
+maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes). Elle
+passe ainsi d'une intuition à une liste de communes à visiter. L'application
+situe un budget ; elle n'estime pas un bien précis, dont l'état ou l'étage ne
+figurent pas dans les données.
+
+\textbf{Pourquoi le déploiement fait partie de la réponse.} Un outil d'aide à
+la décision n'a de valeur que s'il est disponible et à jour. C'est ce que
+garantissent l'installation en une commande, le pipeline rejouable et
+l'instantané de secours décrits dans la suite.
+
+% =============================================================================
 \section{Objectif et résultat}
 % =============================================================================
 
-La consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
+Côté technique, la consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
 script, et l'application fonctionne. Les fonctionnalités ne sont pas
 évaluées ; le déploiement, sa robustesse, sa portabilité et sa documentation
 le sont. Nous avons donc gardé une application simple et consacré l'essentiel
 du travail à l'infrastructure.
-
-\textbf{Le produit.} Pour les particuliers qui veulent acheter un logement en
-Île-de-France, immo-dashboard est un tableau de bord qui montre où le mètre
-carré est le plus cher, le moins cher, et comment il évolue, à partir des
-ventes réellement conclues.
 
 \textbf{Le résultat.} Une ligne suffit :
 
@@ -154,7 +211,7 @@ et n'écrit que dans le sien ; un orchestrateur en Bash les enchaîne.}
 
 Deux principes structurent l'ensemble.
 
-\textbf{Le tableau de bord ne calcule rien.} Tous les indicateurs sont
+\textbf{Le tableau de bord ne calcule presque rien.} Tous les indicateurs sont
 préparés par le pipeline. L'application lit 1,9~Mo de fichiers agrégés au lieu
 de 677\,665 ventes : elle démarre en quelques secondes et tient dans un serveur de
 512~Mo de mémoire. Une médiane ne s'additionnant pas, chaque combinaison de
