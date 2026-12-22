@@ -178,6 +178,18 @@ def lisser(evolution: pd.DataFrame, cles: list[str], colonne: str, mois: int = 3
     )
 
 
+def completer_trimestres(evolution: pd.DataFrame, trimestres: list[str]) -> pd.DataFrame:
+    """Ajoute une ligne vide pour chaque trimestre absent d'une commune.
+
+    Sans elle, Plotly relie les deux trimestres voisins par un trait, comme
+    si le prix entre les deux était connu.
+    """
+    grille = pd.MultiIndex.from_product(
+        [evolution["code_zone"].unique(), trimestres], names=["code_zone", "trimestre"]
+    )
+    return evolution.set_index(["code_zone", "trimestre"]).reindex(grille).reset_index()
+
+
 def variation_zones(code_territoire: str, type_bien: str) -> pd.DataFrame:
     """Variation du prix médian au m² entre la première et la dernière année."""
     annees = sorted(str(annee) for annee in metadonnees()["perimetre"]["annees"])

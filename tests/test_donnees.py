@@ -45,6 +45,20 @@ def test_la_repartition_des_ventes_ne_change_pas_la_variation(
     assert variation == pytest.approx(-0.10)
 
 
+def test_un_trimestre_absent_laisse_un_trou_dans_la_courbe() -> None:
+    evolution = pd.DataFrame(
+        {
+            "code_zone": ["77001", "77001"],
+            "trimestre": ["2024-T1", "2024-T3"],
+            "prix_m2_median": [3_000.0, 3_200.0],
+        }
+    )
+    trimestres = ["2024-T1", "2024-T2", "2024-T3"]
+    completee = donnees.completer_trimestres(evolution, trimestres)
+    assert completee["trimestre"].tolist() == trimestres
+    assert completee["prix_m2_median"].isna().tolist() == [False, True, False]
+
+
 def test_pas_de_variation_sans_annee_de_reference(prix_territoire) -> None:
     assert donnees.variation_a_composition_constante("IDF", "Tous", "2020", "2021") is None
     assert donnees.variation_a_composition_constante("IDF", "Maison", "2021", "2025") is None
