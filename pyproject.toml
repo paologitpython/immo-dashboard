@@ -1,6 +1,6 @@
 [project]
 name = "immo-dashboard"
-version = "1.0.0"
+version = "1.1.0"
 description = "Dashboard des prix de l'immobilier en Île-de-France, avec son pipeline de données et son déploiement automatisé."
 readme = "README.md"
 requires-python = ">=3.12,<3.15"

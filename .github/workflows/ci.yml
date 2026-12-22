@@ -3,7 +3,7 @@
 # vérifie sur des machines neuves que le projet se teste et SE DÉPLOIE.
 #
 #   qualite      linters (Bash et Python) et tests automatiques
-#   docker       ./deploy.sh docker, comme le ferait l'évaluateur
+#   docker       ./deploy.sh docker, comme chez un utilisateur
 #   portabilite  ./deploy.sh local sous Linux, macOS et Windows
 #
 # Render ne met en ligne la branche main que si ces contrôles réussissent
@@ -41,10 +41,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installer Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -70,9 +70,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Déployer comme l'évaluateur (./deploy.sh docker)
+      - name: Déployer avec Docker (./deploy.sh docker)
         run: ./deploy.sh docker
 
       - name: Vérifier que le dashboard répond
@@ -126,10 +126,10 @@ jobs:
         shell: bash
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installer Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
