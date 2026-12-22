@@ -217,6 +217,8 @@ points, le projet fait volontairement autrement.
 | L'API Géo ne répond pas (constaté pendant la recette : 2 fichiers sur 8 en échec) | Les contours ne sont pas bloquants : reprise des derniers contours connus, délai d'attente limité à 60 secondes |
 | data.gouv.fr change l'adresse ou le format des fichiers | Contrôle des colonnes à l'extraction ; surveillance mensuelle (`sources.yml`) ; instantané de secours |
 | La source retire l'année la plus ancienne (elle n'en garde que cinq) | Une année absente pour tous les départements est signalée et ignorée, sans bloquer le pipeline |
+| Réseau instable pendant l'installation | Trois essais, puis bascule de Docker vers le mode local en mode automatique |
+| Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Image construite avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
 | Docker absent ou arrêté | Bascule en mode local |

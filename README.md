@@ -26,8 +26,16 @@ Le script affiche l'adresse à ouvrir, par défaut <http://localhost:8501>.
 
 Il lui faut **soit Docker, soit Python 3.12 à 3.14**. Il choisit seul :
 Docker s'il est installé et démarré, sinon un environnement virtuel Python.
-Le premier lancement prend quelques minutes (construction de l'image ou
-installation des bibliothèques, puis téléchargement des données).
+Le premier lancement prend quelques minutes, surtout pour télécharger les
+bibliothèques et les données. Durées mesurées sur un PC sous Windows (WSL 2) :
+
+| | Docker | Local |
+|---|---|---|
+| Premier lancement, données complètes | environ 7 min | environ 4 min |
+| Relance avec `--sans-pipeline` | 8 s | quelques secondes |
+
+Pour voir le dashboard au plus vite, sans télécharger les données :
+`./deploy.sh --sans-pipeline`.
 
 ## Sommaire
 
@@ -100,10 +108,13 @@ dans **Git Bash** (installé avec Git) ou dans WSL, pas dans PowerShell.
 1. Crée `.env` à partir de `.env.example` s'il n'existe pas.
 2. Choisit le mode et vérifie les prérequis, avec un message qui dit quoi
    installer s'il manque quelque chose.
-3. Arrête une instance déjà lancée : le relancer ne crée pas de doublon.
-4. Vérifie que le port est libre, sinon prend le suivant.
-5. **Mode Docker** : construit l'image, exécute le pipeline dans un conteneur,
-   démarre le dashboard.
+3. **Mode Docker** : construit l'image, en réessayant si le réseau est
+   instable. Si elle ne se construit pas et que le mode n'a pas été imposé,
+   passe en mode local.
+4. Arrête une instance déjà lancée (le relancer ne crée pas de doublon), puis
+   vérifie que le port est libre, sinon prend le suivant.
+5. **Mode Docker** : exécute le pipeline dans un conteneur, démarre le
+   dashboard.
    **Mode local** : crée `.venv`, installe les dépendances (seulement si
    `requirements.txt` a changé), exécute le pipeline, démarre Streamlit.
 6. Attend que le dashboard réponde, puis affiche son adresse.
@@ -246,7 +257,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 108 tests
+pytest                                             # 110 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -311,7 +322,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    108 tests automatiques
+├── tests/                    110 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
@@ -333,6 +344,7 @@ immo-dashboard/
 | « Python 3.12 à 3.14 est introuvable » | Python absent, trop ancien ou trop récent | Installez Python 3.12, ou utilisez Docker |
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
+| « La construction de l'image a échoué » | Réseau instable ou filtré | Le script passe seul en mode local ; sinon `./deploy.sh local` |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
 | « Années non publiées par la source » | La source ne garde que cinq années | Ajustez `ANNEES` dans `.env` |
 | « Contours … indisponibles » | L'API Géo ne répond pas | Rien à faire : les ventes sont à jour, la carte utilise les derniers contours connus |
