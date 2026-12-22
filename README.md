@@ -99,7 +99,7 @@ flowchart LR
     C -->|"Transformation<br/>Python"| F["Indicateurs"]
     F --> D["Tableau de bord<br/>Streamlit"]
     X["Données de secours"] -.->|"si besoin"| D
-    D ~~~ E["&emsp;&emsp;&emsp;&emsp;"]
+    D ~~~ E["&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;"]
     style E fill:none,stroke:none
 ```
 
