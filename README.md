@@ -31,8 +31,8 @@ bibliothèques et les données. Durées mesurées sur un PC sous Windows (WSL 2)
 
 | | Docker | Local |
 |---|---|---|
-| Premier lancement, données complètes | environ 7 min | environ 4 min |
-| Relance avec `--sans-pipeline` | 8 s | quelques secondes |
+| Premier lancement, données complètes | 4 min 20 | moins de 4 min |
+| Relance avec `--sans-pipeline` | 10 s | quelques secondes |
 
 Pour voir le dashboard au plus vite, sans télécharger les données :
 `./deploy.sh --sans-pipeline`.
@@ -257,7 +257,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 110 tests
+pytest                                             # 115 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -322,7 +322,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    110 tests automatiques
+├── tests/                    115 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
@@ -344,6 +344,8 @@ immo-dashboard/
 | « Python 3.12 à 3.14 est introuvable » | Python absent, trop ancien ou trop récent | Installez Python 3.12, ou utilisez Docker |
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
+| « Docker Compose est introuvable ou trop ancien » | Docker Compose ancien | Mettre Docker à jour, ou `./deploy.sh local` |
+| « Docker Desktop est en mode conteneurs Windows » | Réglage de Docker Desktop | Clic droit sur son icône, puis « Switch to Linux containers » |
 | « La construction de l'image a échoué » | Réseau instable ou filtré | Le script passe seul en mode local ; sinon `./deploy.sh local` |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
 | « Années non publiées par la source » | La source ne garde que cinq années | Ajustez `ANNEES` dans `.env` |

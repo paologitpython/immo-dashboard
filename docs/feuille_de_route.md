@@ -84,7 +84,7 @@ Le plus petit ensemble qui répond à la consigne (chapitre 3, p. 57).
 - Carte filtrable par nombre de pièces (US11).
 - Données de loyers pour comparer achat et location (US12).
 - Mise à jour automatique de l'instantané par une pull request mensuelle.
-- Image Docker plus légère (929 Mo aujourd'hui, surtout des bibliothèques).
+- Image Docker plus légère (849 Mo aujourd'hui, surtout des bibliothèques).
 
 ## 4. Ce qui reste à faire
 
@@ -218,6 +218,9 @@ points, le projet fait volontairement autrement.
 | data.gouv.fr change l'adresse ou le format des fichiers | Contrôle des colonnes à l'extraction ; surveillance mensuelle (`sources.yml`) ; instantané de secours |
 | La source retire l'année la plus ancienne (elle n'en garde que cinq) | Une année absente pour tous les départements est signalée et ignorée, sans bloquer le pipeline |
 | Réseau instable pendant l'installation | Trois essais, puis bascule de Docker vers le mode local en mode automatique |
+| Connexion figée ou coupée pendant un téléchargement | Abandon après 10 s sans données et cinq essais pour les données ; `pip` reprend là où il s'est arrêté |
+| Docker muet, trop ancien ou en mode conteneurs Windows | Détecté avant de commencer (20 s au plus), puis bascule en mode local |
+| Accès à Internet par un proxy | Adresse du proxy transmise à la construction et au pipeline ; jamais utilisée pour tester le dashboard |
 | Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Image construite avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
