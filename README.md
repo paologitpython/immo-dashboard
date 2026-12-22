@@ -14,13 +14,13 @@ Paris 1 Panthéon-Sorbonne). L'objectif du cours est le **déploiement** : ce
 dépôt contient l'application, son pipeline de données, et tout ce qu'il faut
 pour la faire tourner sur une autre machine sans aide.
 
-## Déployer en trois commandes
+## Déployer en une ligne
 
 ```bash
-git clone https://github.com/paologitpython/immo-dashboard.git
-cd immo-dashboard
-./deploy.sh
+git clone https://github.com/paologitpython/immo-dashboard.git && cd immo-dashboard && ./deploy.sh
 ```
+
+La même ligne fonctionne sous Linux, macOS et Windows (dans Git Bash ou WSL).
 
 Le script affiche l'adresse à ouvrir, par défaut <http://localhost:8501>.
 
@@ -123,6 +123,9 @@ versionné. Le modèle commenté est [.env.example](.env.example).
 | `DEPARTEMENTS` | les 8 d'Île-de-France | Départements téléchargés par le pipeline |
 | `ANNEES` | `2021` à `2025` | Années téléchargées |
 
+La source ne publie que les cinq dernières années. Si une année demandée n'y
+figure plus, le pipeline le signale et continue avec les autres.
+
 Une variable définie dans le terminal a priorité sur le fichier :
 
 ```bash
@@ -159,14 +162,16 @@ flowchart LR
   dossier provisoire, renommé seulement en cas de succès : une étape
   interrompue ne laisse jamais de données à moitié écrites.
 - **Indispensable ou non.** Sans les ventes, rien à calculer : un fichier DVF
-  manquant arrête le pipeline. Les contours des communes, eux, changent très
+  manquant arrête le pipeline (sauf si la source ne publie plus l'année
+  entière, qui est alors ignorée). Les contours des communes, eux, changent très
   rarement : si l'API Géo ne répond pas, l'extraction le signale et la
   transformation reprend les derniers contours connus, fournis avec le dépôt.
 - **Un contrat de données.** [pipeline/contrat.py](pipeline/contrat.py) liste
   les fichiers et les colonnes attendus par le dashboard. Le pipeline refuse
   de publier un résultat incomplet.
 
-Lancer le pipeline seul :
+Lancer le pipeline seul (après `./deploy.sh local`, il utilise `.venv` sans
+qu'il soit nécessaire de l'activer) :
 
 ```bash
 ./pipeline/run_pipeline.sh                      # tout
@@ -241,7 +246,7 @@ pas exécuté.
 python -m venv .venv && source .venv/bin/activate   # Scripts/activate sous Windows
 pip install -r requirements-dev.txt
 
-pytest                                             # 82 tests
+pytest                                             # 106 tests
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh # scripts Bash
 ruff check . && ruff format --check .              # code Python
 ```
@@ -251,7 +256,10 @@ ruff check . && ruff format --check .              # code Python
 | `tests/test_nettoyage.py` | Chaque règle de nettoyage, sur des ventes fabriquées |
 | `tests/test_transformation.py` | Les calculs, et le contrat de données |
 | `tests/test_scripts.py` | Les scripts Bash, contre un faux serveur HTTP local (sans Internet) |
+| `tests/test_deploiement.py` | `deploy.sh` en réel : démarrage, Ctrl+C, `status`, `stop` |
 | `tests/test_dashboard.py` | Chaque page s'affiche sans erreur |
+| `tests/test_donnees.py` | Les calculs faits par le dashboard |
+| `tests/test_dependances.py` | `requirements.txt` et `uv.lock` donnent les mêmes versions |
 | `tests/test_instantane.py` | L'instantané versionné est complet et plausible |
 
 À chaque push et pull request, [GitHub Actions](.github/workflows/ci.yml)
@@ -277,6 +285,7 @@ immo-dashboard/
 ├── render.yaml               Déploiement Render décrit en code
 ├── .env.example              Modèle de configuration
 ├── requirements.txt          Dépendances d'exécution, versions figées
+├── uv.lock                   Résolution des versions, d'où vient requirements.txt
 ├── requirements-dev.txt      Outils de test et de contrôle
 ├── pyproject.toml            Description du projet, réglages ruff et pytest
 ├── pipeline/
@@ -302,7 +311,7 @@ immo-dashboard/
 ├── data/
 │   ├── secours/              Instantané versionné (1,8 Mo)
 │   └── README.md             Rôle de chaque dossier de données
-├── tests/                    82 tests automatiques
+├── tests/                    106 tests automatiques
 ├── docs/
 │   ├── feuille_de_route.md   Vision, backlog, décisions, lien avec le cours
 │   ├── rapport/              Rapport du projet (LaTeX et PDF)
@@ -325,6 +334,7 @@ immo-dashboard/
 | « Impossible de créer l'environnement virtuel » | Paquet `venv` manquant (Debian, Ubuntu) | `sudo apt install python3-venv` |
 | « Le port 8501 est déjà utilisé » | Un autre programme l'occupe | Rien à faire : le script prend le suivant et l'affiche |
 | « Le pipeline a échoué » | Pas de réseau, ou source indisponible | Le dashboard démarre avec l'instantané ; relancez plus tard |
+| « Années non publiées par la source » | La source ne garde que cinq années | Ajustez `ANNEES` dans `.env` |
 | « Contours … indisponibles » | L'API Géo ne répond pas | Rien à faire : les ventes sont à jour, la carte utilise les derniers contours connus |
 | La page ne s'ouvre pas depuis une autre machine | Écoute limitée à `127.0.0.1`, ou pare-feu | Voir [Réseau et permissions](#réseau-et-permissions) |
 | Le dashboard affiche d'anciennes données | Pipeline non relancé | `./deploy.sh` (sans `--sans-pipeline`) |
@@ -357,8 +367,8 @@ git push -u origin feature/ma-fonctionnalite
 ```
 
 Les messages de commit sont en français, au format `type(zone): description`
-(`feat`, `fix`, `docs`, `test`, `ci`, `data`), suivis d'un paragraphe qui dit
-à quoi sert la modification.
+(`feat`, `fix`, `docs`, `test`, `ci`, `data`, `chore`), sur une seule ligne :
+une modification par commit.
 
 La vision du produit, le backlog, le journal des décisions et le lien entre
 chaque étape et le cours sont dans
