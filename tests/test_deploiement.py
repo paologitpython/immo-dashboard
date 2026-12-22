@@ -145,6 +145,36 @@ def test_mode_auto_bascule_en_local_si_l_image_ne_se_construit_pas(
         lancer_deploy(copie, "stop").wait(timeout=30)
 
 
+@pytest.mark.parametrize(
+    "docker",
+    [
+        pytest.param("sleep 300", id="service-muet"),
+        pytest.param('echo " OSType: windows"', id="conteneurs-windows"),
+        pytest.param('case "$*" in *config*) exit 1 ;; esac', id="compose-trop-ancien"),
+    ],
+)
+def test_docker_inutilisable_le_mode_auto_choisit_local(
+    copie: Path, monkeypatch: pytest.MonkeyPatch, docker: str
+) -> None:
+    monkeypatch.setenv("DELAI_DOCKER", "2")
+    (copie.parent / "bin" / "docker").write_text(f"#!/bin/sh\n{docker}\n", encoding="utf-8")
+    script = lancer_deploy(copie, "--detache", "--sans-pipeline", "--port", "18801")
+    try:
+        assert script.wait(timeout=90) == 0, (copie / "sortie.txt").read_text(encoding="utf-8")
+        assert "Docker est indisponible" in (copie / "sortie.txt").read_text(encoding="utf-8")
+    finally:
+        lancer_deploy(copie, "stop").wait(timeout=60)
+
+
+def test_le_dashboard_est_teste_sans_passer_par_le_proxy(copie: Path, monkeypatch) -> None:
+    monkeypatch.setenv("http_proxy", "http://proxy.invalid:3128")
+    script = lancer_deploy(copie, "local", "--detache", "--sans-pipeline", "--port", "18901")
+    try:
+        assert script.wait(timeout=60) == 0, (copie / "sortie.txt").read_text(encoding="utf-8")
+    finally:
+        lancer_deploy(copie, "stop").wait(timeout=30)
+
+
 def test_mode_docker_explicite_ne_bascule_pas(copie: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TEMOIN", str(copie.parent / "constructions"))
     simuler_docker_sans_construction(copie)

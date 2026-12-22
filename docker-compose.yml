@@ -12,11 +12,19 @@ name: immo-dashboard
 # Derrière un VPN, un partage de connexion ou WSL 2, le réseau n'accepte pas
 # toujours les paquets de 1500 octets que Docker envoie par défaut : les gros
 # téléchargements se figent sans message. Les conteneurs envoient donc des
-# paquets plus petits (voir « networks » plus bas).
+# paquets plus petits, et deploy.sh peut construire l'image avec le réseau de
+# la machine (RESEAU_CONSTRUCTION=host) si celui de Docker ne suffit pas.
+x-construction: &construction
+  context: .
+  network: "${RESEAU_CONSTRUCTION:-default}"
+  args: &proxy
+    http_proxy: "${PROXY_HTTP:-}"
+    https_proxy: "${PROXY_HTTPS:-}"
+    no_proxy: "${PROXY_EXCLUSIONS:-}"
 
 services:
   app:
-    build: .
+    build: *construction
     image: immo-dashboard:local
     restart: unless-stopped
     # adresse de la machine : port de la machine -> port du conteneur.
@@ -41,11 +49,12 @@ services:
   pipeline:
     # Même image, autre commande. Le profil « outils » évite que le pipeline
     # démarre avec un simple « docker compose up ».
-    build: .
+    build: *construction
     image: immo-dashboard:local
     profiles: ["outils"]
     command: ["pipeline"]
     environment:
+      <<: *proxy
       DEPARTEMENTS: "${DEPARTEMENTS:-75,77,78,91,92,93,94,95}"
       ANNEES: "${ANNEES:-2021,2022,2023,2024,2025}"
     volumes:

@@ -83,13 +83,40 @@ done
 
 # --- Docker -------------------------------------------------------------------
 
-# Vrai si la commande docker existe ET si son service répond.
+# Interroge Docker une seule fois et garde sa réponse. Docker Desktop peut
+# rester muet pendant son démarrage : l'attente est limitée. La réponse passe
+# par un fichier, car un sous-programme de Docker encore ouvert retiendrait
+# une substitution $( ).
+DOCKER_ETAT=""
+DOCKER_REPONSE=""
+DELAI_DOCKER="${DELAI_DOCKER:-20}"
+
+interroger_docker() {
+    local reponse
+    [[ -z "$DOCKER_ETAT" ]] || return 0
+    DOCKER_ETAT="indisponible"
+    commande_existe docker || return 0
+    reponse="$(mktemp)"
+    if avec_delai "$DELAI_DOCKER" docker info > "$reponse" 2>&1; then
+        DOCKER_ETAT="disponible"
+    fi
+    DOCKER_REPONSE="$(cat "$reponse")"
+    rm -f "$reponse"
+    # Notre image est une image Linux.
+    case "$DOCKER_REPONSE" in
+        *"OSType: windows"*) DOCKER_ETAT="indisponible" ;;
+    esac
+}
+
+# Vrai si Docker est installé, répond et exécute des conteneurs Linux.
 docker_disponible() {
-    commande_existe docker && docker info >/dev/null 2>&1
+    interroger_docker
+    [[ "$DOCKER_ETAT" == "disponible" ]]
 }
 
 # Docker Compose existe en deux formes : le greffon récent « docker compose »
-# et l'ancien programme « docker-compose ». On accepte les deux.
+# et l'ancien programme « docker-compose ». On accepte les deux, à condition
+# que la version installée sache lire notre fichier.
 detecter_compose() {
     if docker compose version >/dev/null 2>&1; then
         COMPOSE=(docker compose)
@@ -98,17 +125,34 @@ detecter_compose() {
     else
         return 1
     fi
+    if ! "${COMPOSE[@]}" config >/dev/null 2>&1; then
+        COMPOSE=()
+        return 1
+    fi
+}
+
+# Dans un réseau d'entreprise ou d'université, l'accès à Internet passe parfois
+# par un proxy : on le transmet aux conteneurs, sauf s'il tourne sur cette
+# machine, car ils ne pourraient pas le joindre à la même adresse.
+transmettre_proxy() {
+    local http="${http_proxy:-${HTTP_PROXY:-}}" https="${https_proxy:-${HTTPS_PROXY:-}}"
+    case "$http" in *127.0.0.1*|*localhost*) http="" ;; esac
+    case "$https" in *127.0.0.1*|*localhost*) https="" ;; esac
+    export PROXY_HTTP="$http" PROXY_HTTPS="$https"
+    export PROXY_EXCLUSIONS="${no_proxy:-${NO_PROXY:-}}"
 }
 
 # Explique pourquoi Docker est inutilisable, avec la marche à suivre.
 expliquer_docker_indisponible() {
-    local diagnostic
     if ! commande_existe docker; then
         log_erreur "Docker n'est pas installé : https://docs.docker.com/get-docker/"
         return
     fi
-    diagnostic="$(docker info 2>&1 || true)"
-    case "$diagnostic" in
+    case "$DOCKER_REPONSE" in
+        *"OSType: windows"*)
+            log_erreur "Docker Desktop est en mode « conteneurs Windows »."
+            log_erreur "Clic droit sur son icône, puis « Switch to Linux containers »."
+            ;;
         *"permission denied"*)
             log_erreur "Votre utilisateur n'a pas le droit de parler à Docker."
             log_erreur "Sous Linux : sudo usermod -aG docker \"\$USER\", puis reconnectez-vous."
@@ -132,9 +176,19 @@ arreter_docker() {
     fi
 }
 
+# Le deuxième essai utilise le réseau de la machine : il évite les
+# téléchargements figés, mais les Docker récents le refusent souvent.
 construire_image() {
+    local reseau
     log_info "Construction de l'image Docker (quelques minutes la première fois)…"
-    reessayer 3 "${COMPOSE[@]}" build
+    transmettre_proxy
+    for reseau in default host default; do
+        if RESEAU_CONSTRUCTION="$reseau" "${COMPOSE[@]}" build; then
+            return 0
+        fi
+        log_alerte "La construction a échoué (réseau de construction : ${reseau})."
+    done
+    return 1
 }
 
 deployer_docker() {
@@ -448,7 +502,7 @@ elif [[ "$MODE" == "docker" ]]; then
         expliquer_docker_indisponible
         abandonner "Mode docker impossible. Essayez : ./deploy.sh local"
     fi
-    detecter_compose || abandonner "Docker Compose est introuvable : https://docs.docker.com/compose/install/"
+    detecter_compose || abandonner "Docker Compose est introuvable ou trop ancien : https://docs.docker.com/compose/install/"
 fi
 
 # L'image se construit avant d'arrêter l'instance en place : un échec ne coupe
