@@ -221,7 +221,7 @@ points, le projet fait volontairement autrement.
 | Connexion figée ou coupée pendant un téléchargement | Abandon après 10 s sans données et cinq essais pour les données ; `pip` reprend là où il s'est arrêté |
 | Docker muet, trop ancien ou en mode conteneurs Windows | Détecté avant de commencer (20 s au plus), puis bascule en mode local |
 | Accès à Internet par un proxy | Adresse du proxy transmise à la construction et au pipeline ; jamais utilisée pour tester le dashboard |
-| Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Image construite avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
+| Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Second essai de construction avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
 | Docker absent ou arrêté | Bascule en mode local |
