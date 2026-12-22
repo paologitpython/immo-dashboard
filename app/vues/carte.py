@@ -38,6 +38,24 @@ seuil = droite.slider(
 )
 colonne, titre_legende, suffixe = INDICATEURS[choix]
 
+gauche, droite = st.columns([2, 3])
+budget = gauche.number_input(
+    "Mon budget (€)",
+    min_value=10_000,
+    value=None,
+    step=10_000,
+    placeholder="Facultatif, par exemple 320000",
+    help="Seules les zones à votre portée restent sur la carte : celles où un logement de la "
+    "surface souhaitée, au prix médian au m², ne dépasse pas ce budget (hors frais de notaire).",
+)
+surface = droite.number_input(
+    "Surface souhaitée (m²)",
+    min_value=int(config.SURFACE_MIN),
+    max_value=int(config.SURFACE_MAX),
+    value=45,
+    step=5,
+)
+
 zones = donnees.prix_zones(filtres.code_territoire, filtres.type_bien, filtres.periode)
 if zones.empty:
     composants.aucune_donnee(filtres)
@@ -47,6 +65,23 @@ affichees = zones[zones["a_un_contour"] & (zones["nb_ventes"] >= seuil)].copy()
 if affichees.empty:
     st.info("Aucune zone n'atteint ce nombre de ventes : baissez le seuil.")
     st.stop()
+
+if budget is not None:
+    plafond = budget / surface
+    total = len(affichees)
+    affichees = affichees[affichees["prix_m2_median"] <= plafond]
+    recherche = f"{formats.surface(surface)} pour {formats.euros(budget)}"
+    if affichees.empty:
+        st.info(
+            f"Aucune zone à votre portée : {recherche}, soit {formats.euros_m2(plafond)} au plus. "
+            "Augmentez le budget, réduisez la surface ou élargissez le territoire."
+        )
+        st.stop()
+    st.success(
+        f"**{formats.entier(len(affichees))} zones sur {formats.entier(total)} à votre portée** : "
+        f"{recherche}, soit un prix médian d'au plus {formats.euros_m2(plafond)}.",
+        icon=":material/savings:",
+    )
 
 affichees["texte_prix_m2"] = affichees["prix_m2_median"].map(formats.euros_m2)
 affichees["texte_ventes"] = affichees["nb_ventes"].map(formats.entier)
