@@ -84,13 +84,12 @@ du travail à l'infrastructure.
 carré est le plus cher, le moins cher, et comment il évolue, à partir des
 ventes réellement conclues.
 
-\textbf{Le résultat.} Trois commandes suffisent :
+\textbf{Le résultat.} Une ligne suffit :
 
 \begin{center}
 \colorbox{grisclair}{\parbox{0.92\linewidth}{\ttfamily\small
-git clone https://github.com/paologitpython/immo-dashboard.git\\
-cd immo-dashboard\\
-./deploy.sh}}
+git clone https://github.com/paologitpython/immo-dashboard.git \&\& \\
+\hspace*{1.5em}cd immo-dashboard \&\& ./deploy.sh}}
 \end{center}
 
 Le script choisit Docker s'il est disponible, sinon un environnement virtuel
@@ -103,7 +102,7 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 82 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 106 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 5 min 40 \\
 Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
@@ -215,7 +214,8 @@ Les fichiers déjà présents et valides sont réutilisés : un second lancement
 prend deux secondes au lieu de deux minutes.
 
 Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
-calculer : un seul fichier DVF manquant arrête le pipeline. Les contours des
+calculer : un seul fichier DVF manquant arrête le pipeline, sauf si la source,
+qui ne garde que cinq années, a retiré l'année entière. Les contours des
 communes, eux, ne changent presque jamais : si l'API Géo ne répond pas,
 l'extraction le signale et la transformation reprend les derniers contours
 connus, fournis avec le dépôt.
@@ -265,13 +265,17 @@ selon le prix médian au m².}
 \label{fig:carte}
 \end{figure}
 
-Deux choix statistiques méritent d'être signalés. Les classements ignorent
+Trois choix statistiques méritent d'être signalés. Les classements ignorent
 les zones comptant moins de 30 ventes (seuil réglable) : avec cinq ventes, une
 médiane change du tout au tout à la vente suivante. Et les courbes mensuelles
 sont lissées sur trois mois : brutes, elles oscillent fortement, car la part
 de Paris dans les ventes d'appartements enregistrées varie d'un mois à
 l'autre (de 26~\% à 38~\% en 2025). Sans lissage, le graphique montrerait cet effet de
-composition, et non l'évolution des prix.
+composition, et non l'évolution des prix. Pour la même raison, la variation
+affichée en page d'accueil est calculée à répartition constante des ventes
+entre départements et types de bien : la médiane régionale brute monte de
+1,9~\% entre 2021 et 2025 alors qu'aucun département n'est en hausse ; à
+répartition constante, elle baisse de 7,1~\%.
 
 % =============================================================================
 \section{Conteneurisation}
@@ -346,6 +350,12 @@ l'instantané de secours, alors que toutes les ventes avaient été télécharg�
 C'est ce qui nous a conduits à rendre les contours non bloquants et à limiter
 leur délai d'attente à 60 secondes.
 
+Une dernière série d'essais, sous WSL et Git Bash, a corrigé trois défauts :
+la recherche d'un port libre restait figée plus de deux minutes sous WSL~2 en
+réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
+\code{stop} pouvait viser un programme ayant repris le numéro de processus.
+Chacun a maintenant son test.
+
 \begin{table}[h]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}L L@{}}
@@ -356,8 +366,12 @@ Docker absent ou arrêté & Bascule en mode local, avec un message. \\
 Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
 Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
 Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
+Connexion coupée pendant un téléchargement & Réessaie jusqu'à trois fois. \\
 API des contours en panne & Ventes à jour, derniers contours connus. \\
 Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
+Port fermé qui ne répond pas (WSL~2) & Conclut en deux secondes que le port est libre. \\
+Ctrl+C en mode local & Arrête Streamlit, puis le script. \\
+Numéro de processus repris par un autre programme & \code{stop} ne l'arrête pas. \\
 Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
 Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
 \bottomrule
@@ -393,16 +407,17 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 82 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 106 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
-l'application et les scripts Bash. L'extraction est testée contre un faux
+l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
 cas que nous n'avions pas prévu : un fichier source aux fins de ligne Windows
 faisait échouer le contrôle des colonnes.
 
 \textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le test de
 l'évaluateur sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité : nous ne possédons qu'un Mac.
+principale preuve de portabilité : nous n'avons à nous deux qu'un Mac et un PC
+sous Windows avec WSL.
 
 \begin{table}[h]
 \centering\small
@@ -531,7 +546,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 82 tests. \\
+\code{pytest} & Lance les 106 tests. \\
 \bottomrule
 \end{tabularx}
 \end{table}
