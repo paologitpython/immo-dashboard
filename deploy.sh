@@ -176,13 +176,13 @@ arreter_docker() {
     fi
 }
 
-# Le réseau de la machine évite les téléchargements figés, mais certains
-# constructeurs d'images l'interdisent : le deuxième essai s'en passe.
+# Le deuxième essai utilise le réseau de la machine : il évite les
+# téléchargements figés, mais les Docker récents le refusent souvent.
 construire_image() {
     local reseau
     log_info "Construction de l'image Docker (quelques minutes la première fois)…"
     transmettre_proxy
-    for reseau in host default host; do
+    for reseau in default host default; do
         if RESEAU_CONSTRUCTION="$reseau" "${COMPOSE[@]}" build; then
             return 0
         fi
@@ -460,7 +460,7 @@ esac
 # sinon il s'arrête le premier et le script ne peut plus rien écrire ni
 # terminer proprement. Il s'arrête de lui-même à la fin du script.
 mkdir -p "$DOSSIER_LOGS"
-exec > >(trap '' INT TERM; exec tee -a "${DOSSIER_LOGS}/deploy.log") 2>&1
+exec > >(trap '' INT TERM; exec tee -i -a "${DOSSIER_LOGS}/deploy.log") 2>&1
 
 log_info "=== Déploiement immo-dashboard ($(detecter_os), $(uname -m)) ==="
 
