@@ -264,7 +264,7 @@ def test_extraction_reussit_meme_si_les_contours_sont_indisponibles(
     """Les ventes sont indispensables, les contours non : un repli existe."""
     _, port = serveur
     env = environnement_extraction(tmp_path, port, "94")
-    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+    env["URL_API_GEO"] = "file:///api-en-panne"
 
     resultat = bash("pipeline/extraction.sh", env=env)
     assert resultat.returncode == 0, resultat.stderr
@@ -279,7 +279,7 @@ def test_extraction_reussit_meme_si_les_contours_sont_indisponibles(
 def test_pipeline_aboutit_quand_l_api_des_contours_est_en_panne(tmp_path: Path, serveur) -> None:
     _, port = serveur
     env = {**environnement_extraction(tmp_path, port, "94"), "PYTHON": sys.executable}
-    env["URL_API_GEO"] = "http://127.0.0.1:9/api-en-panne"
+    env["URL_API_GEO"] = "file:///api-en-panne"
 
     resultat = bash("pipeline/run_pipeline.sh", env=env)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
@@ -322,7 +322,7 @@ def test_pipeline_reprise_depuis_une_etape(tmp_path: Path, serveur) -> None:
     assert bash("pipeline/run_pipeline.sh", env=env).returncode == 0
 
     # Serveur « en panne » : la reprise au nettoyage n'a pas besoin du réseau.
-    env["URL_DVF"] = "http://127.0.0.1:9/hors-service"
+    env["URL_DVF"] = "file:///hors-service"
     resultat = bash("pipeline/run_pipeline.sh", "--depuis", "nettoyage", env=env)
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
     assert "ignorée" in resultat.stdout
