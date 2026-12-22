@@ -7,11 +7,10 @@ chaque choix technique a été pris. Il relie chaque étape au cours
 - [1. Vision du produit](#1-vision-du-produit)
 - [2. Backlog](#2-backlog)
 - [3. Versions](#3-versions)
-- [4. Ce qui reste à faire](#4-ce-qui-reste-à-faire)
-- [5. Du cours au projet](#5-du-cours-au-projet)
-- [6. Écarts assumés par rapport au cours](#6-écarts-assumés-par-rapport-au-cours)
-- [7. Journal des décisions](#7-journal-des-décisions)
-- [8. Risques](#8-risques)
+- [4. Du cours au projet](#4-du-cours-au-projet)
+- [5. Écarts assumés par rapport au cours](#5-écarts-assumés-par-rapport-au-cours)
+- [6. Journal des décisions](#6-journal-des-décisions)
+- [7. Risques](#7-risques)
 
 ## 1. Vision du produit
 
@@ -32,9 +31,9 @@ réellement payés.
 un assistant auquel on pose des questions : c'est un tableau de bord, que
 l'on lit.
 
-**Ce qui est évalué.** Le déploiement, la portabilité, les scripts et la
-documentation, pas les fonctionnalités. L'application reste donc simple, et
-l'effort porte sur l'infrastructure.
+**Priorité.** Un outil d'aide à la décision n'a de valeur que s'il est
+disponible. L'application reste donc simple, et l'effort porte sur le
+déploiement, la portabilité et la documentation.
 
 ## 2. Backlog
 
@@ -43,8 +42,8 @@ p. 53), classés par priorité.
 
 | N° | Récit | État |
 |---|---|---|
-| US1 | En tant qu'évaluateur, je veux déployer avec `git clone` puis `./deploy.sh`, afin de vérifier le projet sans aide. | Fait |
-| US2 | En tant qu'évaluateur, je veux que le déploiement marche sous Linux, macOS et Windows, afin de ne pas dépendre de ma machine. | Fait, vérifié par la CI |
+| US1 | En tant qu'utilisateur, je veux déployer avec `git clone` puis `./deploy.sh`, afin de lancer l'application sans aide. | Fait |
+| US2 | En tant qu'utilisateur, je veux que le déploiement marche sous Linux, macOS et Windows, afin de ne pas dépendre de ma machine. | Fait, vérifié par la CI |
 | US3 | En tant qu'acheteur, je veux voir le prix médian au m² de ma zone, afin de situer mon budget. | Fait |
 | US4 | En tant qu'acheteur, je veux connaître les zones les plus chères et les moins chères, afin d'orienter ma recherche. | Fait |
 | US5 | En tant qu'acheteur, je veux une carte interactive des prix, afin de comparer des communes voisines. | Fait |
@@ -52,7 +51,7 @@ p. 53), classés par priorité.
 | US7 | En tant qu'exploitant, je veux que l'application démarre même sans réseau, afin de ne jamais montrer une page d'erreur. | Fait (instantané de secours) |
 | US8 | En tant qu'exploitant, je veux savoir quelle étape du pipeline a échoué, afin de corriger vite. | Fait (codes retour, journaux) |
 | US9 | En tant que contributeur, je veux que chaque modification soit testée automatiquement, afin de ne rien casser. | Fait (GitHub Actions) |
-| US10 | En tant que visiteur, je veux consulter le dashboard en ligne, afin de le voir sans rien installer. | Prêt, mise en service à faire |
+| US10 | En tant que visiteur, je veux consulter le dashboard en ligne, afin de le voir sans rien installer. | Fait ([démonstration](https://immo-dashboard-6cr9.onrender.com)) |
 | US13 | En tant qu'acheteur, je veux saisir mon budget et la surface souhaitée, afin de ne voir que les zones à ma portée. | Fait |
 | US11 | En tant qu'acheteur, je veux filtrer par nombre de pièces sur la carte, afin d'affiner ma recherche. | Plus tard |
 | US12 | En tant qu'acheteur, je veux comparer aux loyers, afin d'arbitrer entre achat et location. | Plus tard |
@@ -66,7 +65,7 @@ dans le dépôt.
 
 ### v1.0 : produit minimum viable
 
-Le plus petit ensemble qui répond à la consigne (chapitre 3, p. 57).
+Le plus petit ensemble qui répond au besoin (chapitre 3, p. 57).
 
 | Étape | Branche | Contenu |
 |---|---|---|
@@ -79,30 +78,26 @@ Le plus petit ensemble qui répond à la consigne (chapitre 3, p. 57).
 | 6 | `feature/documentation` | README, cette feuille de route, rapport |
 | 7 | `develop` vers `main` | Version livrable, étiquette `v1.0.0` |
 
-### v1.1 : pistes
+### v1.1 : fiabilité et filtre par budget
+
+| Branche | Contenu |
+|---|---|
+| `feature/fiabilite-deploiement` | Test de port borné, arrêt propre, reprise après une coupure réseau |
+| `feature/docker-robuste` | Détection des Docker inutilisables, reprise des téléchargements, proxy |
+| `feature/fiabilite-pipeline` | Années retirées par la source, périmètre respecté |
+| `feature/telechargements-paralleles` | Huit téléchargements à la fois, connexions figées abandonnées |
+| `feature/justesse-dashboard` | Variations à composition constante, classements corrigés |
+| `feature/filtre-budget` | Carte filtrée selon le budget et la surface (US13) |
+| `feature/dependances-figees` | Dépendances indirectes figées |
+
+### v1.2 : pistes
 
 - Carte filtrable par nombre de pièces (US11).
 - Données de loyers pour comparer achat et location (US12).
 - Mise à jour automatique de l'instantané par une pull request mensuelle.
 - Image Docker plus légère (849 Mo aujourd'hui, surtout des bibliothèques).
 
-## 4. Ce qui reste à faire
-
-Ces points demandent une action humaine ; ils ne bloquent pas le test
-`git clone` puis `./deploy.sh`.
-
-- [ ] **Mettre Render en service.** Créer le service depuis `render.yaml`
-      (« New », puis « Blueprint »), puis inscrire l'adresse obtenue dans le
-      README.
-- [ ] **Relecture par un pair.** Les pull requests de la v1.0 ont été
-      fusionnées sans relecteur. À partir de maintenant, chaque pull request
-      est relue par l'autre auteur avant fusion (chapitre 3, p. 84).
-- [ ] **Protéger `main` et `develop`** dans les réglages GitHub : fusion
-      interdite sans pull request ni contrôles verts.
-- [ ] **Confirmer avec l'enseignant** que Render convient comme serveur de
-      démonstration (la consigne parle des serveurs de l'entreprise).
-
-## 5. Du cours au projet
+## 4. Du cours au projet
 
 Pour chaque notion du cours : où elle sert dans le dépôt, et pourquoi. Les
 pages renvoient aux PDF des chapitres.
@@ -145,20 +140,20 @@ pages renvoient aux PDF des chapitres.
 | `awk` (p. 20-25) | Total des lignes dans le manifeste, lecture d'une empreinte | Une somme sur une colonne sans lancer Python |
 | Lancer Python depuis le shell (p. 31-35) | `run_pipeline.sh` lance `python -m pipeline.nettoyage` | Le shell orchestre, Python calcule |
 | Environnement virtuel, `requirements.txt` (p. 36-41) | Mode local de `deploy.sh` | Dépendances isolées, sans droits administrateur |
-| Agilité : pitch, récits, MVP (p. 46-58) | Sections 1 à 3 de ce document | Ne construire que ce qui répond à la consigne |
+| Agilité : pitch, récits, MVP (p. 46-58) | Sections 1 à 3 de ce document | Ne construire que ce qui répond au besoin |
 | Environnements dev, test, production (p. 59) | Branches `feature/*`, `develop`, `main` | `main` est la version en production |
 | Risques d'un déploiement sans test (p. 60-62) | GitHub Actions avant toute mise en ligne | Render ne déploie que si les contrôles passent |
 | Monitoring (p. 63) | `HEALTHCHECK`, `./deploy.sh status`, journaux | Savoir si l'application répond vraiment |
 | GitFlow (p. 68, 77-87) | `main`, `develop`, `feature/*`, fusions sans avance rapide | Chaque fonctionnalité reste visible dans l'historique |
 | Pull request et relecture (p. 107-114) | Une pull request par fonctionnalité | Trace de ce qui a été ajouté et vérifié |
-| `git clone` récupère la branche par défaut (p. 122) | `main` ne reçoit que des versions qui fonctionnent | C'est elle que l'évaluateur clone |
+| `git clone` récupère la branche par défaut (p. 122) | `main` ne reçoit que des versions qui fonctionnent | C'est elle que l'on clone |
 | Conteneur ou machine virtuelle (p. 127-129) | Image `python:3.12-slim` | Le conteneur partage le noyau : léger et rapide |
 | Docker règle la portabilité (p. 130) | `Dockerfile`, `docker-compose.yml` | Même environnement sur toutes les machines |
 | `FROM`, `COPY`, `RUN`, `ENTRYPOINT` (p. 136-147) | `Dockerfile` | Même structure que l'exemple VeLibre du cours |
-| `install.sh` et `launch.sh` (p. 148-149) | `deploy.sh` les réunit en une commande | La consigne demande un seul script |
+| `install.sh` et `launch.sh` (p. 148-149) | `deploy.sh` les réunit en une commande | Un seul script à lancer |
 | Montage de données dans le conteneur (p. 149) | Volume nommé `donnees` | Voir l'écart n° 4 ci-dessous |
 
-## 6. Écarts assumés par rapport au cours
+## 5. Écarts assumés par rapport au cours
 
 Les supports de cours servent à apprendre une notion à la fois. Sur six
 points, le projet fait volontairement autrement.
@@ -188,13 +183,13 @@ points, le projet fait volontairement autrement.
 `chmod 777`, cité en exemple (chapitre 2, p. 32), n'est utilisé nulle part :
 755 suffit pour un script, et le code de l'image est en lecture seule.
 
-## 7. Journal des décisions
+## 6. Journal des décisions
 
 | Décision | Alternative écartée | Raison |
 |---|---|---|
 | Données ouvertes DVF par téléchargement | Scraping de sites d'annonces | Le scraping casse au premier changement de page et enfreint les conditions d'utilisation ; DVF donne les prix réellement payés |
 | Île-de-France, par commune | Paris seul ; France entière | 20 zones, c'est peu pour un classement ; la France entière multiplie par douze le temps de pipeline |
-| Extraction en Bash | Extraction en Python (`requests`) | Télécharger et vérifier des fichiers est le rôle du shell ; la consigne demande une étape en Bash |
+| Extraction en Bash | Extraction en Python (`requests`) | Télécharger et vérifier des fichiers est le rôle du shell, sans dépendance à installer |
 | Nettoyage et calculs en Python | `awk` | Regrouper les lignes d'une vente et calculer des médianes en `awk` serait illisible |
 | Parquet entre les étapes Python | CSV | Typé, compressé, lu en une fraction de seconde |
 | Indicateurs calculés à l'avance | Calcul à chaque clic dans le dashboard | Le dashboard lit 2 Mo au lieu de 700 000 ventes : il tient dans 512 Mo de mémoire |
@@ -203,14 +198,14 @@ points, le projet fait volontairement autrement.
 | Variation des prix à répartition constante des ventes | Comparer les médianes brutes de deux années | La médiane régionale monte de 1,9 % entre 2021 et 2025 parce que Paris pèse plus dans les ventes, alors qu'aucun département n'est en hausse ; à répartition constante, elle baisse de 7,1 % |
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
 | Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
-| Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer chez l'évaluateur quoi qu'il arrive |
-| Streamlit | Dash, Panel | Imposé par la consigne ; la navigation multipage suffit |
+| Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer quoi qu'il arrive |
+| Streamlit | Dash, Panel | Application Python sans code web ; la navigation multipage suffit |
 | Docker par défaut, environnement virtuel en repli | Un seul des deux | Docker pour la portabilité, le repli pour une machine sans Docker |
 | Écoute sur `127.0.0.1` par défaut | `0.0.0.0` | Ne pas exposer l'application au réseau sans décision explicite |
 | Render avec `render.yaml` | Réglages manuels dans l'interface | Le serveur se reconstruit à l'identique depuis le dépôt |
-| Fusions faites en local avec `--no-ff` | Bouton de fusion de GitHub | Garde la forme GitFlow et l'identité des auteurs dans chaque commit |
+| Fusion des pull requests avec un commit de fusion | Fusion en avance rapide ou par rebasage | Garde la forme GitFlow : chaque fonctionnalité reste visible dans l'historique |
 
-## 8. Risques
+## 7. Risques
 
 | Risque | Parade |
 |---|---|
@@ -222,7 +217,7 @@ points, le projet fait volontairement autrement.
 | Docker muet, trop ancien ou en mode conteneurs Windows | Détecté avant de commencer (20 s au plus), puis bascule en mode local |
 | Accès à Internet par un proxy | Adresse du proxy transmise à la construction et au pipeline ; jamais utilisée pour tester le dashboard |
 | Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Second essai de construction avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
-| Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
+| Pas de réseau sur la machine | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
 | Docker absent ou arrêté | Bascule en mode local |
 | Python trop ancien ou trop récent | `deploy.sh` cherche une version 3.12 à 3.14 et explique quoi installer |
