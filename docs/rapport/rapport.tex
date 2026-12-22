@@ -62,8 +62,9 @@
   {\huge\bfseries\color{bleu} immo-dashboard}\\[0.35em]
   {\Large Déployer un tableau de bord immobilier comme en entreprise}\\[0.8em]
   {\large Paolo SAKIR \quad·\quad Apollinaire Eyitayo MONTEIRO}\\[0.3em]
-  {\small Novembre 2026 \quad·\quad
-   \url{https://github.com/paologitpython/immo-dashboard}}
+  {\small Décembre 2026 \quad·\quad
+   \url{https://github.com/paologitpython/immo-dashboard}}\\[0.2em]
+  {\small Démonstration en ligne : \url{https://immo-dashboard-6cr9.onrender.com}}
 \end{center}
 \vspace{0.2em}
 {\color{bleu}\hrule height 0.8pt}
@@ -136,11 +137,10 @@ l'instantané de secours décrits dans la suite.
 \section{Objectif et résultat}
 % =============================================================================
 
-Côté technique, la consigne tient en une phrase : l'enseignant clone le dépôt, exécute un
-script, et l'application fonctionne. Les fonctionnalités ne sont pas
-évaluées ; le déploiement, sa robustesse, sa portabilité et sa documentation
-le sont. Nous avons donc gardé une application simple et consacré l'essentiel
-du travail à l'infrastructure.
+Côté technique, l'objectif tient en une phrase : cloner le dépôt, exécuter un
+script, et l'application fonctionne, quelle que soit la machine. Nous avons
+donc gardé une application simple et consacré l'essentiel du travail au
+déploiement, à sa robustesse, à sa portabilité et à sa documentation.
 
 \textbf{Le résultat.} Une ligne suffit :
 
@@ -163,10 +163,10 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 115 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 4 min 20 \\
-Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 71 Mo \\
+Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 70 Mo \\
 \bottomrule
 \end{tabularx}
-\caption{Le projet en chiffres (mesures sur un Mac à processeur ARM, novembre 2026).}
+\caption{Le projet en chiffres (mesures sur un PC sous Windows avec WSL~2, décembre 2026).}
 \label{tab:chiffres}
 \end{table}
 
@@ -222,14 +222,14 @@ l'avance à partir des ventes elles-mêmes.
 \textbf{L'application démarre toujours.} Un instantané des données finales
 (1,8~Mo) est versionné dans le dépôt. Si le pipeline n'a pas tourné ou a
 échoué, le tableau de bord l'utilise et l'indique à l'écran. Une panne de
-réseau chez l'évaluateur ne produit donc jamais une page d'erreur.
+réseau ne produit donc jamais une page d'erreur.
 
 % =============================================================================
 \section{Le pipeline : un langage par tâche}
 % =============================================================================
 
-La consigne impose une étape en shell et demande que les connecteurs entre
-étapes utilisent le langage le plus adapté. Notre règle : \emph{le shell
+Chaque étape, et chaque connecteur entre deux étapes, utilise le langage le
+plus adapté. Notre règle : \emph{le shell
 déplace et vérifie des fichiers et enchaîne des programmes ; Python calcule
 sur des tableaux.}
 
@@ -269,7 +269,7 @@ Trois précautions la rendent robuste :
         sa taille, son nombre de lignes et son empreinte SHA-256.
 \end{itemize}
 Les fichiers déjà présents et valides sont réutilisés : un second lancement
-prend deux secondes au lieu de deux minutes.
+prend 7 secondes au lieu de 20, hors conteneur.
 
 Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
 calculer : un seul fichier DVF manquant arrête le pipeline, sauf si la source,
@@ -381,9 +381,11 @@ le monte en lecture seule ; seul le pipeline peut y écrire.
 
 \code{deploy.sh} est le point d'entrée unique. Il réunit ce que le cours
 sépare en \code{install.sh} et \code{launch.sh}, et procède en six temps :
-création de \code{.env} depuis le modèle, choix du mode, arrêt d'une instance
-précédente, recherche d'un port libre, déploiement, puis attente d'une
-réponse HTTP avant d'annoncer le succès.
+création de \code{.env} depuis le modèle, choix du mode (et, avec Docker,
+construction de l'image), arrêt d'une instance précédente, recherche d'un port
+libre, déploiement, puis attente d'une réponse HTTP avant d'annoncer le succès.
+L'image étant prête avant l'arrêt, un échec de construction ne coupe pas un
+tableau de bord en service.
 
 \textbf{Portabilité.} Le script évite tout ce qui diffère d'un système à
 l'autre. Il reste compatible avec Bash~3.2, la version ancienne que macOS
@@ -414,12 +416,11 @@ réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
 \code{stop} pouvait viser un programme ayant repris le numéro de processus.
 Chacun a maintenant son test.
 
-Le déploiement Docker rejoué sur ce PC a révélé un défaut plus discret : les
+Le déploiement Docker rejoué sous WSL~2 a révélé un défaut plus discret : les
 gros téléchargements se figeaient dans le conteneur, car Docker envoie des
 paquets de 1\,500 octets quand un VPN ou un partage de connexion en accepte
-moins. Si la construction échoue, le script la relance désormais avec le réseau de
-la machine, et les
-conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prenait
+moins. Si la construction échoue, le script la relance désormais avec le réseau
+de la machine, et les conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prenait
 7 minutes 14 ; il en prend 4 minutes 20 depuis que les fichiers se
 téléchargent huit à la fois et qu'une connexion figée est abandonnée après
 10 secondes. Une relance sans téléchargement prend 10 secondes.
@@ -484,10 +485,9 @@ serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
 cas que nous n'avions pas prévu : un fichier source aux fins de ligne Windows
 faisait échouer le contrôle des colonnes.
 
-\textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le test de
-l'évaluateur sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité : nous n'avons à nous deux qu'un Mac et un PC
-sous Windows avec WSL.
+\textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le
+déploiement sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
+principale preuve de portabilité.
 
 \begin{table}[h]
 \centering\small
@@ -495,31 +495,30 @@ sous Windows avec WSL.
 \toprule
 Tâche & Contenu & Durée \\
 \midrule
-Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 45 s \\
-Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 73 s \\
-Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 44 s \\
-Déploiement local, macOS & idem & 60 s \\
-Déploiement local, Windows & idem, dans Git Bash & 98 s \\
+Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 97 s \\
+Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 75 s \\
+Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 36 s \\
+Déploiement local, macOS & idem & 40 s \\
+Déploiement local, Windows & idem, dans Git Bash & 79 s \\
 \bottomrule
 \end{tabularx}
 \caption{Les cinq tâches de l'intégration continue, toutes réussies
-(exécution du 16 novembre 2026, périmètre réduit à un département et une année).}
+(exécution du 22 décembre 2026, périmètre réduit à un département et une année).}
 \label{tab:ci}
 \end{table}
 
 \textbf{Gestion des versions.} Le dépôt suit GitFlow : \code{main} est la
 version livrable, celle que l'on clone ; \code{develop} intègre les
 fonctionnalités ; chaque fonctionnalité a sa branche et sa pull request.
-Une limite, que nous signalons : les pull requests de cette première version
-ont été fusionnées sans relecture par un pair.
+Une limite, que nous signalons : jusqu'à la version 1.1, les pull requests
+ont été validées par l'intégration continue, sans relecture par un pair.
 
 \textbf{Mise en ligne.} Le fichier \code{render.yaml} décrit le service
 Render en code : image construite avec le \code{Dockerfile} du dépôt, test de
 santé, et mise en ligne de \code{main} seulement après la réussite de
-l'intégration continue. Render n'est pas un serveur d'entreprise au sens
-strict de la consigne ; nous le traitons comme une démonstration, le
-livrable restant \code{./deploy.sh}. À la date de ce rapport, la
-configuration est prête mais le service n'est pas encore créé.
+l'intégration continue. L'application est en ligne à l'adresse
+\url{https://immo-dashboard-6cr9.onrender.com}. Elle sert de démonstration ;
+\code{./deploy.sh} permet la même installation sur un serveur d'entreprise.
 
 % =============================================================================
 \section{Limites et suites}
