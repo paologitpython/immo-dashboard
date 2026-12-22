@@ -122,6 +122,26 @@ empreinte_sha256() {
     fi
 }
 
+# choisir_python <racine du projet> : définit PYTHON s'il ne l'est pas déjà.
+# Ordre : environnement virtuel activé, puis .venv créé par deploy.sh (même
+# non activé), puis Python du système. Sous Windows, « python3 » n'existe pas
+# toujours. Code retour 1 si aucun Python n'est trouvé.
+choisir_python() {
+    local racine="$1" candidat
+    [[ -z "${PYTHON:-}" ]] || return 0
+    if [[ -n "${VIRTUAL_ENV:-}" ]] && commande_existe python; then
+        PYTHON="python"
+        return 0
+    fi
+    for candidat in "${racine}/.venv/bin/python" "${racine}/.venv/Scripts/python.exe" python3 python; do
+        if commande_existe "$candidat"; then
+            PYTHON="$candidat"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # --- Configuration ------------------------------------------------------------
 
 # charger_env <fichier>

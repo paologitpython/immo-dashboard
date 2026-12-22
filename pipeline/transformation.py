@@ -298,7 +298,10 @@ def construire_zones(ventes: pd.DataFrame) -> tuple[pd.DataFrame, dict, list[str
     """
     lignes, entites = zones_depuis_contours_bruts()
 
+    # Des contours d'un ancien périmètre peuvent rester sur le disque.
     attendus = set(ventes["code_departement"].unique())
+    lignes = [ligne for ligne in lignes if ligne["code_departement"] in attendus]
+    entites = [entite for entite in entites if entite["id"][:2] in attendus]
     manquants = attendus - {ligne["code_departement"] for ligne in lignes}
     lignes_secours, entites_secours = zones_depuis_instantane(manquants)
     repris = sorted({ligne["code_departement"] for ligne in lignes_secours})
