@@ -31,7 +31,6 @@ docs/rapport/*.synctex.gz
 Thumbs.db
 .idea/
 .vscode/
-.claude/
 
 # Notes personnelles, non versionnées
 guide-git.md
