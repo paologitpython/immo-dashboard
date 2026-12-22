@@ -417,7 +417,8 @@ Chacun a maintenant son test.
 Le déploiement Docker rejoué sur ce PC a révélé un défaut plus discret : les
 gros téléchargements se figeaient dans le conteneur, car Docker envoie des
 paquets de 1\,500 octets quand un VPN ou un partage de connexion en accepte
-moins. L'image se construit désormais avec le réseau de la machine, et les
+moins. Si la construction échoue, le script la relance désormais avec le réseau de
+la machine, et les
 conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prenait
 7 minutes 14 ; il en prend 4 minutes 20 depuis que les fichiers se
 téléchargent huit à la fois et qu'une connexion figée est abandonnée après
