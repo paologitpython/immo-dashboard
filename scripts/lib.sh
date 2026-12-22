@@ -77,6 +77,16 @@ detecter_os() {
     esac
 }
 
+# commande_du_processus <pid> : ligne de commande complète d'un processus.
+# Linux et Git Bash la donnent dans /proc ; macOS n'a pas /proc mais « ps ».
+commande_du_processus() {
+    if [[ -r "/proc/$1/cmdline" ]]; then
+        tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null || true
+    else
+        ps -p "$1" -o command= 2>/dev/null || true
+    fi
+}
+
 # Taille d'un fichier en octets (« stat » n'a pas les mêmes options partout).
 taille_fichier() {
     wc -c < "$1" | tr -d '[:space:]'

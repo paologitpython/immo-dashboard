@@ -120,3 +120,30 @@ def test_ctrl_c_arrete_le_dashboard(copie: Path) -> None:
     finally:
         if processus_vivant(pid):
             os.kill(pid, signal.SIGKILL)
+
+
+def test_stop_epargne_un_programme_qui_a_repris_le_numero(copie: Path) -> None:
+    """Après un redémarrage, le numéro noté dans .run peut désigner autre chose."""
+    with subprocess.Popen(["sleep", "60"]) as etranger:
+        try:
+            (copie / ".run").mkdir()
+            (copie / ".run" / "app.pid").write_text(str(etranger.pid), encoding="utf-8")
+            assert lancer_deploy(copie, "status").wait(timeout=30) == 1
+            assert lancer_deploy(copie, "stop").wait(timeout=30) == 0
+            assert etranger.poll() is None, "deploy.sh a arrêté un programme étranger"
+            assert not (copie / ".run" / "app.pid").exists()
+        finally:
+            etranger.kill()
+
+
+def test_mode_detache_status_puis_stop(copie: Path) -> None:
+    deploiement = lancer_deploy(copie, "local", "--detache", "--sans-pipeline", "--port", "18601")
+    assert deploiement.wait(timeout=60) == 0, (copie / "sortie.txt").read_text(encoding="utf-8")
+    pid = int((copie / ".run" / "app.pid").read_text())
+    try:
+        assert lancer_deploy(copie, "status").wait(timeout=30) == 0
+        assert lancer_deploy(copie, "stop").wait(timeout=30) == 0
+        assert not processus_vivant(pid)
+    finally:
+        if processus_vivant(pid):
+            os.kill(pid, signal.SIGKILL)

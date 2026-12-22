@@ -243,8 +243,17 @@ preparer_venv() {
     fi
 }
 
+# Le numéro enregistré ne suffit pas : après un redémarrage de la machine, le
+# système peut l'avoir donné à un autre programme, qu'il ne faut pas arrêter.
 instance_locale_active() {
-    [[ -f "$FICHIER_PID" ]] && kill -0 "$(cat "$FICHIER_PID")" 2>/dev/null
+    local pid
+    [[ -f "$FICHIER_PID" ]] || return 1
+    pid="$(cat "$FICHIER_PID")"
+    kill -0 "$pid" 2>/dev/null || return 1
+    case "$(commande_du_processus "$pid")" in
+        *streamlit*main.py*) return 0 ;;
+        *)                   return 1 ;;
+    esac
 }
 
 arreter_local() {
