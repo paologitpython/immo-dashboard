@@ -53,6 +53,7 @@ p. 53), classés par priorité.
 | US8 | En tant qu'exploitant, je veux savoir quelle étape du pipeline a échoué, afin de corriger vite. | Fait (codes retour, journaux) |
 | US9 | En tant que contributeur, je veux que chaque modification soit testée automatiquement, afin de ne rien casser. | Fait (GitHub Actions) |
 | US10 | En tant que visiteur, je veux consulter le dashboard en ligne, afin de le voir sans rien installer. | Prêt, mise en service à faire |
+| US13 | En tant qu'acheteur, je veux saisir mon budget et la surface souhaitée, afin de ne voir que les zones à ma portée. | Fait |
 | US11 | En tant qu'acheteur, je veux filtrer par nombre de pièces sur la carte, afin d'affiner ma recherche. | Plus tard |
 | US12 | En tant qu'acheteur, je veux comparer aux loyers, afin d'arbitrer entre achat et location. | Plus tard |
 
@@ -83,7 +84,7 @@ Le plus petit ensemble qui répond à la consigne (chapitre 3, p. 57).
 - Carte filtrable par nombre de pièces (US11).
 - Données de loyers pour comparer achat et location (US12).
 - Mise à jour automatique de l'instantané par une pull request mensuelle.
-- Image Docker plus légère (929 Mo aujourd'hui, surtout des bibliothèques).
+- Image Docker plus légère (849 Mo aujourd'hui, surtout des bibliothèques).
 
 ## 4. Ce qui reste à faire
 
@@ -199,6 +200,7 @@ points, le projet fait volontairement autrement.
 | Indicateurs calculés à l'avance | Calcul à chaque clic dans le dashboard | Le dashboard lit 2 Mo au lieu de 700 000 ventes : il tient dans 512 Mo de mémoire |
 | Ventes d'un seul logement uniquement | Répartir le prix d'une vente groupée | Le prix porte sur toute la vente : le répartir serait inventer des données |
 | Médiane et quartiles | Moyenne | Quelques biens d'exception tirent la moyenne vers le haut |
+| Variation des prix à répartition constante des ventes | Comparer les médianes brutes de deux années | La médiane régionale monte de 1,9 % entre 2021 et 2025 parce que Paris pèse plus dans les ventes, alors qu'aucun département n'est en hausse ; à répartition constante, elle baisse de 7,1 % |
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
 | Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
 | Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer chez l'évaluateur quoi qu'il arrive |
@@ -214,9 +216,15 @@ points, le projet fait volontairement autrement.
 |---|---|
 | L'API Géo ne répond pas (constaté pendant la recette : 2 fichiers sur 8 en échec) | Les contours ne sont pas bloquants : reprise des derniers contours connus, délai d'attente limité à 60 secondes |
 | data.gouv.fr change l'adresse ou le format des fichiers | Contrôle des colonnes à l'extraction ; surveillance mensuelle (`sources.yml`) ; instantané de secours |
+| La source retire l'année la plus ancienne (elle n'en garde que cinq) | Une année absente pour tous les départements est signalée et ignorée, sans bloquer le pipeline |
+| Réseau instable pendant l'installation | Trois essais, puis bascule de Docker vers le mode local en mode automatique |
+| Connexion figée ou coupée pendant un téléchargement | Abandon après 10 s sans données et cinq essais pour les données ; `pip` reprend là où il s'est arrêté |
+| Docker muet, trop ancien ou en mode conteneurs Windows | Détecté avant de commencer (20 s au plus), puis bascule en mode local |
+| Accès à Internet par un proxy | Adresse du proxy transmise à la construction et au pipeline ; jamais utilisée pour tester le dashboard |
+| Réseau à paquets réduits (VPN, partage de connexion, WSL 2) : les téléchargements se figent dans Docker | Second essai de construction avec le réseau de la machine, taille des paquets abaissée à 1400 octets dans `docker-compose.yml` |
 | Pas de réseau chez l'évaluateur | Le dashboard démarre avec l'instantané |
 | Port 8501 déjà pris | `deploy.sh` prend le port libre suivant |
 | Docker absent ou arrêté | Bascule en mode local |
-| Python trop ancien ou trop récent | `deploy.sh` cherche une version 3.11 à 3.14 et explique quoi installer |
+| Python trop ancien ou trop récent | `deploy.sh` cherche une version 3.12 à 3.14 et explique quoi installer |
 | Script enregistré avec des fins de ligne Windows | `.gitattributes` impose LF ; un test le vérifie |
 | Render gratuit : mise en veille après 15 minutes | Le premier affichage prend environ une minute ; précisé dans le README |
