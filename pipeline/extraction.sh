@@ -173,6 +173,34 @@ recuperer() {
     return 1
 }
 
+# Les fichiers sont petits et nombreux : en récupérer huit à la fois divise le
+# temps d'attente par plus de deux. Chaque tâche écrit « <code retour> <statut> »
+# dans un fichier, que la boucle principale relit ensuite dans l'ordre.
+TELECHARGEMENTS_SIMULTANES=8
+nb_taches=0
+
+# lancer_recuperation <type> <url> <destination> : « recuperer » en arrière-plan.
+lancer_recuperation() {
+    local destination="$3"
+    {
+        code=0
+        statut="$(recuperer "$@")" || code=$?
+        echo "$code $statut" > "${DOSSIER_RESULTATS}/$(basename "$destination")"
+    } &
+    nb_taches=$(( nb_taches + 1 ))
+    if (( nb_taches % TELECHARGEMENTS_SIMULTANES == 0 )); then
+        wait
+    fi
+}
+
+# lire_resultat <destination> : affiche le statut et rend le code retour.
+lire_resultat() {
+    local code statut
+    read -r code statut < "${DOSSIER_RESULTATS}/$(basename "$1")" || return 1
+    echo "$statut"
+    return "$code"
+}
+
 # --- Programme principal ------------------------------------------------------
 
 exiger_commande curl "Installez curl (il est fourni avec Git Bash, macOS et la plupart des Linux)."
@@ -189,7 +217,8 @@ liste_annees="$(echo "$ANNEES" | tr ',' ' ')"
 
 date_extraction="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 manifeste_temporaire="${MANIFESTE}.partiel"
-trap 'rm -f "$manifeste_temporaire"' EXIT
+DOSSIER_RESULTATS="$(mktemp -d)"
+trap 'rm -rf "$manifeste_temporaire" "$DOSSIER_RESULTATS"' EXIT
 echo "fichier,type,source,octets,lignes,sha256,statut,date_extraction" > "$manifeste_temporaire"
 
 nb_ok=0
@@ -198,15 +227,42 @@ nb_echecs=0               # fichiers de ventes manquants : bloquant
 annees_absentes=""        # années que la source ne publie plus : non bloquant
 nb_contours_manquants=0   # contours manquants : non bloquant
 
+# Adresses des fichiers. Pour Paris, l'API Géo donne les 20 arrondissements
+# (DVF y range les ventes par arrondissement) ; ailleurs, les communes.
+url_ventes() {
+    echo "${URL_DVF}/$1/departements/$2.csv.gz"
+}
+
+url_contours() {
+    if [[ "$1" == "75" ]]; then
+        echo "${URL_API_GEO}/communes?type=arrondissement-municipal&codeDepartement=75&format=geojson&geometry=contour&fields=nom,code,population"
+    else
+        echo "${URL_API_GEO}/departements/$1/communes?format=geojson&geometry=contour&fields=nom,code,population"
+    fi
+}
+
+# Récupération de tous les fichiers, huit à la fois.
+for annee in $liste_annees; do
+    for departement in $liste_departements; do
+        lancer_recuperation dvf "$(url_ventes "$annee" "$departement")" \
+            "${DOSSIER_BRUT}/dvf/dvf_${annee}_${departement}.csv.gz"
+    done
+done
+for departement in $liste_departements; do
+    lancer_recuperation contours "$(url_contours "$departement")" \
+        "${DOSSIER_BRUT}/contours/contours_${departement}.geojson"
+done
+wait
+
 # 1) Ventes DVF : un fichier par année et par département.
 for annee in $liste_annees; do
     nb_trouves=0
     nb_absents=0
     for departement in $liste_departements; do
-        url="${URL_DVF}/${annee}/departements/${departement}.csv.gz"
+        url="$(url_ventes "$annee" "$departement")"
         fichier="${DOSSIER_BRUT}/dvf/dvf_${annee}_${departement}.csv.gz"
 
-        if statut="$(recuperer dvf "$url" "$fichier")"; then
+        if statut="$(lire_resultat "$fichier")"; then
             # Nombre de ventes brutes : toutes les lignes sauf l'en-tête.
             lignes="$(gzip -dc "$fichier" | wc -l | tr -d '[:space:]')"
             lignes=$(( lignes - 1 ))
@@ -232,17 +288,12 @@ for annee in $liste_annees; do
     nb_ventes=$(( nb_ventes + nb_trouves ))
 done
 
-# 2) Contours géographiques : les communes de chaque département, et pour
-#    Paris les 20 arrondissements (DVF y range les ventes par arrondissement).
+# 2) Contours géographiques : un fichier par département.
 for departement in $liste_departements; do
-    if [[ "$departement" == "75" ]]; then
-        url="${URL_API_GEO}/communes?type=arrondissement-municipal&codeDepartement=75&format=geojson&geometry=contour&fields=nom,code,population"
-    else
-        url="${URL_API_GEO}/departements/${departement}/communes?format=geojson&geometry=contour&fields=nom,code,population"
-    fi
+    url="$(url_contours "$departement")"
     fichier="${DOSSIER_BRUT}/contours/contours_${departement}.geojson"
 
-    if statut="$(recuperer contours "$url" "$fichier")"; then
+    if statut="$(lire_resultat "$fichier")"; then
         # Une zone = une occurrence de « "code": » dans le GeoJSON.
         zones="$(grep -o '"code":' "$fichier" | wc -l | tr -d '[:space:]')"
         echo "contours/$(basename "$fichier"),contours,\"${url}\",$(taille_fichier "$fichier"),${zones},$(empreinte_sha256 "$fichier"),${statut},${date_extraction}" >> "$manifeste_temporaire"
