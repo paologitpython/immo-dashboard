@@ -38,7 +38,7 @@ function Relief({ moteur, D, pointeur }) {
     maille.current.material = m;
     caches.forEach((o) => { o.visible = true; });
     gl.readRenderTargetPixelsAsync(r.cible, 0, 0, 1, 1, r.pixel).then(() => {
-      const i = r.pixel[0] + r.pixel[1] * 256 - 1, survol = i >= 0 && pointeur.current.present ? i : null;
+      const i = r.pixel[0] + r.pixel[1] * 256 - 1, survol = i >= 0 && p.present && !p.glisse ? i : null;
       if (useEtat.getState().survol !== survol) changer({ survol });
     }).finally(() => { r.occupe = false; });
   });
@@ -127,9 +127,7 @@ function Regie({ moteur, D, orbite, calque }) {
     const ouvert = panneauOuvert(e), c = cadrer(e, D, moteur.formes), etroit = size.width < 900, vitesse = mouvementReduit ? 60 : o.actif ? 9 : 2.1;
     v.cible.x = MathUtils.damp(v.cible.x, c.cible[0], vitesse, dt); v.cible.y = MathUtils.damp(v.cible.y, c.cible[1], vitesse, dt); v.cible.z = MathUtils.damp(v.cible.z, c.cible[2], vitesse, dt);
     // Rotation libre : lâchée en plein geste, la carte continue sur son élan ; le tour automatique fait 360° en 45 s.
-    // Il s'interrompt quand la souris vise une commune, et reprend dès qu'elle se repose.
-    const vise = e.survol != null && performance.now() - pointeur.current.bouge < 1500;
-    o.tour = MathUtils.damp(o.tour, e.tour && !vise ? 8 : 0, 3, dt);
+    o.tour = MathUtils.damp(o.tour, e.tour ? 8 : 0, 3, dt);
     if (!o.actif) { o.azimut += (o.elan + o.tour) * dt; o.elan = MathUtils.damp(o.elan, 0, 2.4, dt); }
     o.elevation = MathUtils.clamp(o.elevation, 3 - c.elevation, 89 - c.elevation);
     if (o.recentrer) {
@@ -192,7 +190,7 @@ export default function Scene({ D }) {
   const moteur = useMemo(() => new Moteur(D.zones.code.length, mesurerFormes(D)), [D]);
   const etat = useEtat(), { page, territoire, type, periode, seuil, sens, annee, a, b, indicateur, recentrages } = etat;
   const [etiquettes, setEtiquettes] = useState([]);
-  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, elan: 0, tour: 0, actif: false }), pointeur = useRef({ x: 0, y: 0, bouge: 0, present: false, glisse: false });
+  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, elan: 0, tour: 0, actif: false }), pointeur = useRef({ x: 0, y: 0, present: false, glisse: false });
   const doigts = useRef(new Map()), calque = useRef(), avant = useRef({});
 
   useEffect(() => {
@@ -219,14 +217,17 @@ export default function Scene({ D }) {
       orbite.current.elan = 0;
     },
     onPointerMove: (e) => {
-      const [x, y] = situer(e), p = pointeur.current, o = orbite.current, ancien = doigts.current.get(e.pointerId);
-      p.bouge = performance.now();
+      const [x, y] = situer(e), p = pointeur.current, o = orbite.current;
+      // Bouton relâché hors de la fenêtre : la carte ne doit pas rester accrochée à la souris.
+      if (e.pointerType === "mouse" && !e.buttons && doigts.current.delete(e.pointerId)) p.glisse = o.actif = false;
+      const ancien = doigts.current.get(e.pointerId);
       if (ancien) {
         if (doigts.current.size === 2) {
           const autre = [...doigts.current].find(([id]) => id !== e.pointerId)[1], l = (q) => Math.hypot(q[0] - autre[0], q[1] - autre[1]) || 1;
           o.zoom = MathUtils.clamp((o.zoom * l(ancien)) / l([x, y]), 0.3, 1.6); p.glisse = true;
         } else if (p.glisse || Math.hypot(x - p.depart[0], y - p.depart[1]) > 5) {
           p.glisse = o.actif = true;
+          if (useEtat.getState().survol != null) changer({ survol: null }); // pas d'étiquette pendant le geste
           const maintenant = performance.now(), pas = -(x - ancien[0]) * 0.4;
           o.azimut += pas; o.elevation += (y - ancien[1]) * 0.25;
           o.elan = MathUtils.clamp(o.elan * 0.6 + (pas / Math.max(8, maintenant - p.instant)) * 400, -260, 260);
