@@ -90,12 +90,18 @@ Le plus petit ensemble qui répond au besoin (chapitre 3, p. 57).
 | `feature/filtre-budget` | Carte filtrée selon le budget et la surface (US13) |
 | `feature/dependances-figees` | Dépendances indirectes figées |
 
-### v1.2 : pistes
+### v2.0 : interface 3D
+
+| Branche | Contenu |
+|---|---|
+| `feature/interface-3d` | Interface React et Three.js à la place de Streamlit, serveur Python sans dépendance web, comparaison de deux communes |
+
+### Pistes
 
 - Carte filtrable par nombre de pièces (US11).
 - Données de loyers pour comparer achat et location (US12).
 - Mise à jour automatique de l'instantané par une pull request mensuelle.
-- Image Docker plus légère (849 Mo aujourd'hui, surtout des bibliothèques).
+- Image Docker plus légère (581 Mo aujourd'hui, contre 849 Mo en v1.1, surtout des bibliothèques).
 
 ## 4. Du cours au projet
 
@@ -108,7 +114,7 @@ pages renvoient aux PDF des chapitres.
 |---|---|---|
 | Casser le mur entre « dev » et « ops » (p. 16-18) | Un seul dépôt contient le code, son déploiement et sa documentation | Celui qui écrit l'application écrit aussi de quoi la faire tourner ailleurs |
 | Architecture applicative (p. 27) | `pipeline/` : extraction, chargement, transformation, exposition | Le projet suit ce schéma étape par étape |
-| Client-serveur (p. 31) | Streamlit est le serveur, le navigateur le client | Explique l'adresse d'écoute et le port |
+| Client-serveur (p. 31) | `app/serveur.py` est le serveur, le navigateur le client | Explique l'adresse d'écoute et le port |
 | Cloud ou serveur interne (p. 32-33) | `./deploy.sh` (serveur interne) et `render.yaml` (cloud) | La même image Docker sert les deux |
 | Le déploiement local pose des problèmes de portabilité (p. 35-39, quiz p. 58) | Mode Docker par défaut, mode local en repli | Docker règle la portabilité ; le mode local reste possible sans Docker |
 | Le shell, interface avec le noyau (p. 56-57) | Tous les scripts commencent par `#!/usr/bin/env bash` | On précise quel shell exécute le script |
@@ -199,7 +205,8 @@ points, le projet fait volontairement autrement.
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
 | Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
 | Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer quoi qu'il arrive |
-| Streamlit | Dash, Panel | Application Python sans code web ; la navigation multipage suffit |
+| Interface React et Three.js (v2.0) | Streamlit (v1.0 et v1.1), Next.js | Une carte en relief que l'on tourne et qui se transforme d'une page à l'autre est hors de portée de Streamlit ; Next.js ajouterait un serveur Node inutile pour un site statique |
+| Site construit versionné dans `app/site` | Construction au déploiement | `./deploy.sh` ne demande ni Node ni npm ; la CI vérifie que le site correspond à ses sources |
 | Docker par défaut, environnement virtuel en repli | Un seul des deux | Docker pour la portabilité, le repli pour une machine sans Docker |
 | Écoute sur `127.0.0.1` par défaut | `0.0.0.0` | Ne pas exposer l'application au réseau sans décision explicite |
 | Render avec `render.yaml` | Réglages manuels dans l'interface | Le serveur se reconstruit à l'identique depuis le dépôt |

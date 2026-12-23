@@ -73,14 +73,19 @@ Pour arrêter l'application :
 
 | Page | Ce qu'elle vous apporte |
 |---|---|
-| **Vue d'ensemble** | Le prix médian au m², le volume de ventes, les zones extrêmes et la tendance |
-| **Carte** | Les communes accessibles avec votre budget et la surface souhaitée |
+| **Vue d'ensemble** | L'Île-de-France en relief : prix au m², prix d'un bien ou nombre de ventes |
+| **Carte** | Les communes accessibles avec votre budget et la surface souhaitée, recouvertes par une marée |
 | **Classements** | Les zones les plus chères, les plus abordables, et celles qui évoluent le plus |
 | **Évolution** | Les prix et les volumes mois par mois, avec comparaison entre communes |
 | **Statistiques** | La répartition des prix, selon la surface et le nombre de pièces |
+| **Comparer** | Deux communes face à face, et la surface que votre budget achète dans chacune |
 | **Données et méthode** | L'origine des données, les règles de calcul et les téléchargements |
 
-Trois filtres s'appliquent à toutes les pages : territoire, type de bien et période.
+Trois filtres communs suivent votre navigation : territoire, type de bien et période.
+Glissez la souris pour tourner la carte à 360°, ou lancez « Tour à 360° » pour
+qu'elle tourne seule ; « Recentrer » rétablit la vue de départ. Utilisez la
+molette pour zoomer, cliquez sur une commune pour ouvrir sa fiche, et réduisez
+le panneau pour voir la carte en plan large.
 
 <div align="center">
 <img src="docs/images/carte.png" alt="Carte des communes accessibles selon le budget" width="850">
@@ -191,7 +196,7 @@ installation neuve avec Docker :
 
 ## Qualité
 
-Chaque modification est validée automatiquement par 115 tests et par un
+Chaque modification est validée automatiquement par 117 tests et par un
 déploiement réel : avec Docker sous Linux, avec Python sous Linux, macOS et
 Windows. Les sources de données sont contrôlées chaque mois.
 
@@ -208,6 +213,7 @@ pip install -r requirements-dev.txt
 pytest
 ruff check . && ruff format --check .
 shellcheck -x deploy.sh scripts/*.sh pipeline/*.sh
+./scripts/interface.sh           # Node 22 : teste et reconstruit l'interface
 ```
 
 </details>
@@ -234,7 +240,8 @@ immo-dashboard/
 ├── Dockerfile            Image de l'application
 ├── docker-compose.yml    Services et volume de données
 ├── render.yaml           Hébergement de la démonstration
-├── app/                  Tableau de bord Streamlit
+├── app/                  Serveur du tableau de bord et site construit
+├── interface/            Sources de l'interface 3D (React, Three.js)
 ├── pipeline/             Extraction, nettoyage, transformation
 ├── scripts/              Outils d'exploitation
 ├── data/                 Données de secours

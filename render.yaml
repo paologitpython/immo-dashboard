@@ -19,7 +19,7 @@ services:
     dockerContext: .
     # Render interroge cette route : le service n'est déclaré « en ligne »
     # que si le dashboard répond réellement.
-    healthCheckPath: /_stcore/health
+    healthCheckPath: /sante
     # Mise en ligne automatique de main, mais seulement après la réussite
     # des contrôles GitHub Actions (.github/workflows/ci.yml).
     autoDeployTrigger: checksPass

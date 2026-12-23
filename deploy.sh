@@ -7,7 +7,7 @@
 # Le script choisit seul la meilleure méthode disponible sur la machine :
 #   - mode docker : construit l'image, exécute le pipeline, lance le conteneur ;
 #   - mode local  : crée un environnement virtuel Python, installe les
-#                   dépendances, exécute le pipeline, lance Streamlit.
+#                   dépendances, exécute le pipeline, lance le serveur.
 #
 # Il fonctionne sous Linux, macOS et Windows (Git Bash ou WSL), et peut être
 # relancé autant de fois que nécessaire : il remplace l'instance précédente.
@@ -220,7 +220,7 @@ deployer_docker() {
         log_alerte "Démarrage refusé (port pris ?) : nouvel essai sur le port ${PORT}."
     done
 
-    if ! attendre_http "http://${ADRESSE_TEST}:${PORT}/_stcore/health" "$DELAI_DEMARRAGE"; then
+    if ! attendre_http "http://${ADRESSE_TEST}:${PORT}/sante" "$DELAI_DEMARRAGE"; then
         log_erreur "Le dashboard ne répond pas. Dernières lignes du journal :"
         "${COMPOSE[@]}" logs --tail 40 app >&2 || true
         abandonner "Déploiement Docker en échec."
@@ -309,7 +309,7 @@ instance_locale_active() {
     pid="$(cat "$FICHIER_PID")"
     kill -0 "$pid" 2>/dev/null || return 1
     case "$(commande_du_processus "$pid")" in
-        *streamlit*main.py*) return 0 ;;
+        *app/serveur.py*) return 0 ;;
         *)                   return 1 ;;
     esac
 }
@@ -347,30 +347,29 @@ deployer_local() {
     fi
 
     mkdir -p "$DOSSIER_EXECUTION"
-    # Dès que Streamlit est lancé, Ctrl+C doit l'arrêter avec le script.
+    # Dès que le serveur est lancé, Ctrl+C doit l'arrêter avec le script.
     trap 'echo; arreter_local; exit 0' INT TERM
     local essai=1 pid etat
     while true; do
-        log_info "Démarrage de Streamlit sur le port ${PORT}…"
-        nohup python -m streamlit run "${RACINE}/app/main.py" \
-            --server.address="$ADRESSE_ECOUTE" \
-            --server.port="$PORT" >> "${DOSSIER_LOGS}/app.log" 2>&1 &
+        log_info "Démarrage du dashboard sur le port ${PORT}…"
+        nohup python "${RACINE}/app/serveur.py" --adresse "$ADRESSE_ECOUTE" --port "$PORT" \
+            >> "${DOSSIER_LOGS}/app.log" 2>&1 &
         pid="$!"
         echo "$pid" > "$FICHIER_PID"
         echo "$PORT" > "$FICHIER_PORT"
 
         etat=0
-        attendre_http "http://${ADRESSE_TEST}:${PORT}/_stcore/health" "$DELAI_DEMARRAGE" "$pid" || etat=$?
+        attendre_http "http://${ADRESSE_TEST}:${PORT}/sante" "$DELAI_DEMARRAGE" "$pid" || etat=$?
         [[ "$etat" -eq 0 ]] && return 0
 
-        # Code 2 : Streamlit s'est arrêté tout seul. Le plus souvent, un
+        # Code 2 : le serveur s'est arrêté tout seul. Le plus souvent, un
         # autre programme a pris le port entre notre test et le démarrage :
         # on réessaie sur le port libre suivant.
         if [[ "$etat" -eq 2 ]] && (( essai < ESSAIS_PORT )); then
             essai=$(( essai + 1 ))
             PORT="$(premier_port_libre $(( PORT + 1 )))" || break
             export PORT
-            log_alerte "Streamlit n'a pas pu démarrer (port pris ?) : nouvel essai sur le port ${PORT}."
+            log_alerte "Le dashboard n'a pas pu démarrer (port pris ?) : nouvel essai sur le port ${PORT}."
             continue
         fi
         break
