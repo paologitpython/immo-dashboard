@@ -48,7 +48,6 @@ RUN pip install --upgrade "pip>=25.2" \
     && find /usr/local/lib/python3.12/site-packages -type d -name tests -prune -exec rm -rf {} +
 
 # Le code appartient à root et reste en lecture seule pour l'application.
-COPY .streamlit ./.streamlit
 COPY scripts ./scripts
 COPY pipeline ./pipeline
 COPY app ./app

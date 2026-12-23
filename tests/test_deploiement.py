@@ -59,7 +59,7 @@ def copie(tmp_path: Path) -> Path:
     """
     projet = tmp_path / "projet avec espace"
     projet.mkdir()
-    for dossier in ("app", "pipeline", "scripts", ".streamlit", "data/secours"):
+    for dossier in ("app", "pipeline", "scripts", "data/secours"):
         shutil.copytree(RACINE / dossier, projet / dossier)
     for fichier in ("deploy.sh", "requirements.txt", ".env.example"):
         shutil.copy2(RACINE / fichier, projet / fichier)
@@ -115,7 +115,7 @@ def test_ctrl_c_arrete_le_dashboard(copie: Path) -> None:
     os.killpg(script.pid, signal.SIGINT)
     try:
         assert script.wait(timeout=20) == 0
-        assert not processus_vivant(pid), "Streamlit tourne encore après Ctrl+C"
+        assert not processus_vivant(pid), "Le serveur tourne encore après Ctrl+C"
         assert "Dashboard local arrêté" in sortie.read_text(encoding="utf-8")
     finally:
         if processus_vivant(pid):

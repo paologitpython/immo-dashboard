@@ -87,7 +87,7 @@ export default function App() {
   }, []);
   const infos = PAGES.find((p) => p.id === page);
   useEffect(() => { document.title = `${infos.titre} | Immobilier Île-de-France`; }, [infos]);
-  if (erreur) return <p className="attente">Les données sont introuvables. Lancez <code>./scripts/interface.sh</code>, qui les prépare.</p>;
+  if (erreur) return <p className="attente">Les données sont introuvables. Lancez <code>./deploy.sh</code>, qui les prépare.</p>;
   if (!D) return <p className="attente" aria-live="polite">Chargement des ventes…</p>;
   const Vue = VUES[page];
   return (

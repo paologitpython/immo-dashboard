@@ -21,3 +21,6 @@ Dockerfile      text eol=lf
 *.parquet       binary
 *.png           binary
 *.pdf           binary
+
+# Site construit par scripts/interface.sh : octets conservés, exclu des statistiques de langage.
+app/site/** -text linguist-generated

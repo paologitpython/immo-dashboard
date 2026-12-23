@@ -1,4 +1,4 @@
-// Mise en forme française des nombres : mêmes règles que app/formats.py.
+// Mise en forme française des nombres.
 const ABSENT = "n. d.";
 const nombre = (decimales) =>
   new Intl.NumberFormat("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
