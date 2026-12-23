@@ -106,7 +106,7 @@ de bord. Chaque obstacle de l'acheteur y trouve une réponse
 Obstacle pour l'acheteur & Réponse de l'application & Page \\
 \midrule
 Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
-Il ne sait pas où son budget suffit & Budget et surface saisis : seules les zones accessibles restent affichées & Carte \\
+Il ne sait pas où son budget suffit & Budget et surface saisis : les zones accessibles sont recouvertes par une marée & Carte \\
 Il ne sait pas comparer les communes & Zones les plus chères, les moins chères, et leur rang & Classements \\
 Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
 Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
@@ -120,8 +120,8 @@ Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites pub
 \textbf{Un exemple.} Camille dispose de 320\,000~€ et hésite entre un
 appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
 budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
-second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui ne garde
-que les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
+second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui recouvre
+les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
 en 2025, 286 zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389
 pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes).
 Elle passe ainsi d'une intuition à une liste de communes à visiter. L'application
@@ -160,10 +160,10 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 \centering\small
 \begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
 \toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 115 \\
+Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 116 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 4 min 20 \\
-Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 70 Mo \\
+Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 183 Mo \\
 \bottomrule
 \end{tabularx}
 \caption{Le projet en chiffres (mesures sur un PC sous Windows avec WSL~2, décembre 2026).}
@@ -191,7 +191,7 @@ montre comment il se traduit dans le dépôt.
   \node[boite, right=of source] (brutes) {\textbf{Données brutes}\\\code{data/raw}\\CSV compressés};
   \node[boite, right=of brutes] (propres) {\textbf{Données nettoyées}\\\code{data/clean}\\Parquet};
   \node[boite, right=of propres] (finales) {\textbf{Données finales}\\\code{data/final}\\Parquet, GeoJSON};
-  \node[boite, right=of finales, fill=bleuclair, draw=bleu] (front) {\textbf{Tableau de bord}\\Streamlit\\six pages};
+  \node[boite, right=of finales, fill=bleuclair, draw=bleu] (front) {\textbf{Tableau de bord}\\React, Three.js\\six pages};
   \draw[fleche] (source) -- (brutes);
   \draw[fleche] (brutes) -- (propres);
   \draw[fleche] (propres) -- (finales);
@@ -310,16 +310,19 @@ le nettoyage est vérifiable.
 \section{Le tableau de bord}
 % =============================================================================
 
-L'application Streamlit compte six pages et trois filtres communs. Elle
-répond à la question d'un acheteur, \og où puis-je acheter avec mon
+L'application compte six pages et trois filtres communs. L'interface, écrite
+avec React et Three.js, montre l'Île-de-France en relief : la carte se tourne à
+360° et se transforme d'une page à l'autre. Elle remplace la première version,
+faite avec Streamlit. Le site construit est versionné et servi par un petit
+serveur Python : le déploiement n'a pas besoin de Node. L'application répond à la question d'un acheteur, \og où puis-je acheter avec mon
 budget ?\fg{}, avec deux nombres à saisir : c'est un tableau de bord, pas un
 assistant.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.80\linewidth]{../images/carte.png}
-\caption{La page \og Carte \fg{} : les zones où 320\,000~€ suffisent pour un
-appartement de 45~m² en 2025. Paris apparaît en creux.}
+\caption{La page \og Carte \fg{} : l'eau recouvre les zones où 320\,000~€
+suffisent pour un appartement de 45~m² en 2025. Paris reste hors de l'eau.}
 \label{fig:carte}
 \end{figure}
 
@@ -359,7 +362,7 @@ Système de fichiers en lecture seule & Une faille dans l'application ne permet
 pas de modifier le conteneur. \\
 \code{HEALTHCHECK} & Docker sait si l'application répond, pas seulement si
 elle est démarrée. \\
-\code{exec} dans le point d'entrée & Streamlit reçoit le signal d'arrêt et se
+\code{exec} dans le point d'entrée & Le serveur reçoit le signal d'arrêt et se
 ferme proprement. \\
 \bottomrule
 \end{tabularx}
@@ -433,7 +436,7 @@ Situation provoquée & Comportement \\
 \midrule
 Docker absent ou arrêté & Bascule en mode local, avec un message. \\
 Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
-Port pris au dernier moment & Détecte l'arrêt de Streamlit, réessaie (12 s). \\
+Port pris au dernier moment & Détecte l'arrêt du serveur, réessaie (12 s). \\
 Docker muet, trop ancien ou mal réglé & Bascule en mode local. \\
 Image Docker impossible à construire & Trois essais, puis bascule en mode local. \\
 Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
@@ -441,7 +444,7 @@ Connexion coupée pendant un téléchargement & Réessaie jusqu'à cinq fois. \\
 API des contours en panne & Ventes à jour, derniers contours connus. \\
 Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
 Port fermé qui ne répond pas (WSL~2) & Conclut en deux secondes que le port est libre. \\
-Ctrl+C en mode local & Arrête Streamlit, puis le script. \\
+Ctrl+C en mode local & Arrête le serveur, puis le script. \\
 Numéro de processus repris par un autre programme & \code{stop} ne l'arrête pas. \\
 Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
 Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
@@ -460,7 +463,7 @@ la machine qui l'héberge (\code{127.0.0.1}). L'ouvrir au réseau demande une
 décision explicite : \code{ADRESSE_ECOUTE=0.0.0.0} dans \code{.env}, puis
 l'ouverture du port dans le pare-feu, décrite dans le README. Ce défaut
 évite aussi l'alerte du pare-feu de Windows au premier lancement. Dans le
-conteneur, Streamlit écoute nécessairement sur \code{0.0.0.0} ; c'est la
+conteneur, le serveur écoute nécessairement sur \code{0.0.0.0} ; c'est la
 publication du port par Docker qui décide de l'exposition réelle. Le port
 par défaut, 8501, est supérieur à 1024 : aucun droit d'administrateur n'est
 requis.
@@ -478,7 +481,7 @@ dedans. Aucun secret n'est nécessaire, les sources étant publiques.
 \label{sec:ci}
 % =============================================================================
 
-\textbf{Tests.} Les 115 tests couvrent les règles de nettoyage (sur des ventes
+\textbf{Tests.} Les 116 tests couvrent les règles de nettoyage (sur des ventes
 fabriquées), les calculs, le contrat de données, les six pages de
 l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
 serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
@@ -487,7 +490,8 @@ faisait échouer le contrôle des colonnes.
 
 \textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le
 déploiement sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité.
+principale preuve de portabilité. Une sixième tâche, ajoutée avec l'interface
+3D, reconstruit le site et vérifie qu'il correspond à ses sources.
 
 \begin{table}[h]
 \centering\small
@@ -502,7 +506,7 @@ Déploiement local, macOS & idem & 40 s \\
 Déploiement local, Windows & idem, dans Git Bash & 79 s \\
 \bottomrule
 \end{tabularx}
-\caption{Les cinq tâches de l'intégration continue, toutes réussies
+\caption{Les cinq tâches de déploiement et de contrôle, toutes réussies
 (exécution du 22 décembre 2026, périmètre réduit à un département et une année).}
 \label{tab:ci}
 \end{table}
@@ -525,7 +529,7 @@ l'intégration continue. L'application est en ligne à l'adresse
 % =============================================================================
 
 \begin{itemize}
-  \item \textbf{L'image pèse 849~Mo}, pour l'essentiel des bibliothèques de
+  \item \textbf{L'image pèse 581~Mo}, pour l'essentiel des bibliothèques de
         calcul. Une image séparée pour le pipeline allégerait celle du
         tableau de bord.
   \item \textbf{La démonstration en ligne sert l'instantané} : le pipeline
@@ -615,7 +619,7 @@ Commande & Effet \\
 \code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
 \code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
 \code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 115 tests. \\
+\code{pytest} & Lance les 105 tests Python. \\
 \bottomrule
 \end{tabularx}
 \end{table}
