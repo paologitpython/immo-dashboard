@@ -18,6 +18,4 @@ data/clean
 data/final
 data/*.partiel
 *.md
-interface/node_modules
-interface/dist
-interface/public/donnees.json
+interface

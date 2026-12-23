@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Lance l'interface 3D en une commande : export des données, construction du
-# site, puis serveur local. Le dashboard Streamlit (./deploy.sh) n'est pas touché.
+# Construit le site du dashboard : interface/ (React, Three.js) -> app/site.
 #
-#   ./scripts/interface.sh                 choisit la méthode disponible
-#   ./scripts/interface.sh docker|local    impose la méthode
-#   ./scripts/interface.sh preparer        construit le site sans le servir
+#   ./scripts/interface.sh             construit et teste le site
+#   ./scripts/interface.sh verifier    échoue si app/site n'est pas à jour (CI)
+#   ./scripts/interface.sh dev         serveur de développement, rechargé à chaud
 #
-# « local » demande Node 22 et Python avec pandas ; « docker », seulement Docker.
-# Variable facultative : PORT_INTERFACE (8600 par défaut).
+# Utile seulement pour modifier l'interface : le site construit est versionné,
+# donc ./deploy.sh n'a besoin ni de Node ni de ce script.
 # =============================================================================
 set -euo pipefail
 
@@ -16,72 +15,66 @@ RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib.sh
 source "${RACINE}/scripts/lib.sh"
 
-IMAGE="immo-interface"
 NODE_MIN=22
+SITE="app/site"
 cd "$RACINE"
 
-local_possible() {
-    commande_existe npm && commande_existe node || return 1
-    (( $(node -p 'process.versions.node.split(".")[0]') >= NODE_MIN )) || return 1
-    choisir_python "$RACINE" && "$PYTHON" -c 'import pandas, pyarrow' 2>/dev/null
+verifier_outils() {
+    exiger_commande npm "Node ${NODE_MIN} est requis pour construire l'interface : https://nodejs.org"
+    (( $(node -p 'process.versions.node.split(".")[0]') >= NODE_MIN )) \
+        || abandonner "Node ${NODE_MIN} ou plus récent est requis (version actuelle : $(node --version))."
+    if ! choisir_python "$RACINE" || ! "$PYTHON" -c 'import pandas, pyarrow' 2>/dev/null; then
+        abandonner "Python avec pandas est requis. Lancez ./deploy.sh local, qui prépare l'environnement."
+    fi
 }
 
-docker_possible() {
-    commande_existe docker && avec_delai 10 docker info >/dev/null 2>&1
+# npm ignore en silence l'échec d'un paquet facultatif, même quand Vite en a
+# besoin : on vérifie donc que Vite se charge après l'installation.
+installer_paquets() {
+    npm --prefix interface ci --no-audit --no-fund \
+        && ( cd interface && node -e 'import("vite")' )
 }
 
-preparer() {
-    log_info "Export des données pour l'interface"
-    "$PYTHON" -m pipeline.export_web interface/public/donnees.json
+preparer_paquets() {
     # Les paquets ne sont réinstallés que si le verrou a changé.
     if [[ ! -f interface/node_modules/.package-lock.json ]] \
         || [[ interface/package-lock.json -nt interface/node_modules/.package-lock.json ]]; then
-        log_info "Installation des paquets de l'interface"
-        reessayer 3 npm --prefix interface ci --no-audit --no-fund
+        log_info "Installation des paquets de l'interface…"
+        reessayer 3 installer_paquets || abandonner "L'installation des paquets a échoué."
     fi
-    log_info "Construction du site"
+}
+
+exporter_donnees() {
+    "$PYTHON" -m pipeline.export_web interface/public/donnees.json
+}
+
+construire() {
+    # Le serveur calcule donnees.json lui-même : le site construit ne le contient pas.
+    log_info "Construction du site…"
     npm --prefix interface run build --silent
+    rm -f "${SITE}/donnees.json"
+    log_ok "Site construit : $(du -sh "$SITE" | awk '{print $1}') dans ${SITE}"
 }
 
-annoncer() {
-    if attendre_http "http://127.0.0.1:${PORT}/donnees.json" 30 "${1:-}"; then
-        log_ok "Interface prête : http://localhost:${PORT}  (Ctrl+C pour arrêter)"
-    else
-        log_erreur "L'interface ne répond pas sur le port ${PORT}."
-    fi
-}
-
-servir_local() {
-    preparer
-    "$PYTHON" interface/servir.py interface/dist 127.0.0.1 "$PORT" &
-    local serveur=$!
-    # shellcheck disable=SC2064  # le numéro du processus est figé ici, volontairement
-    trap "kill ${serveur} 2>/dev/null || true" EXIT INT TERM
-    annoncer "$serveur"
-    wait "$serveur"
-}
-
-servir_docker() {
-    log_info "Construction de l'image ${IMAGE} (quelques minutes la première fois)"
-    docker build --quiet --file interface/Dockerfile --tag "$IMAGE" . >/dev/null
-    annoncer &
-    docker run --rm --init --publish "127.0.0.1:${PORT}:8600" "$IMAGE"
-}
-
-METHODE="${1:-auto}"
-if [[ "$METHODE" == "auto" ]]; then
-    if local_possible; then METHODE="local"
-    elif docker_possible; then METHODE="docker"
-    else abandonner "Il faut Docker, ou bien Node ${NODE_MIN} et Python avec pandas (voir README)."
-    fi
-fi
-
-case "$METHODE" in
-    preparer) local_possible || abandonner "Il faut Node ${NODE_MIN} et Python avec pandas."; preparer; exit 0 ;;
-    local) local_possible || abandonner "Il faut Node ${NODE_MIN} et Python avec pandas." ;;
-    docker) docker_possible || abandonner "Docker n'est pas disponible." ;;
-    *) abandonner "Méthode inconnue : ${METHODE}. Choisir docker, local ou preparer." 2 ;;
+case "${1:-construire}" in
+    construire|verifier|dev) ACTION="${1:-construire}" ;;
+    *) abandonner "Action inconnue : $1 (construire, verifier ou dev)." 2 ;;
 esac
 
-PORT="$(premier_port_libre "${PORT_INTERFACE:-8600}")" || abandonner "Aucun port libre."
-"servir_${METHODE}"
+verifier_outils
+preparer_paquets
+exporter_donnees
+
+if [[ "$ACTION" == "dev" ]]; then
+    exec npm --prefix interface run dev
+fi
+
+log_info "Tests de l'interface…"
+npm --prefix interface test --silent
+construire
+
+if [[ "$ACTION" == "verifier" ]]; then
+    [[ -z "$(git status --porcelain -- "$SITE")" ]] \
+        || abandonner "app/site ne correspond pas à interface/. Lancez ./scripts/interface.sh, puis commitez app/site."
+    log_ok "Le site versionné correspond à ses sources."
+fi
