@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { REGION, SEUIL_CARTE, base100, TOUTE, annees, classement, lisser, nomTerritoire, portee, rival, TOUS, territoire, variationTerritoire, variations, zone } from "../calculs.js";
 import { changer, panneauOuvert, useEtat } from "../etat.js";
-import { court, decimal, entier, euros, eurosM2, pourcentage, surface } from "../formats.js";
+import { court, decimal, entier, euros, eurosM2, pourcentage, surface, versCommune } from "../formats.js";
 import { etalonner } from "../scene/composition.js";
 import { COULEURS, PRIX_BAS, PRIX_HAUT, couleurPrix, degradeCss } from "../palette.js";
 import { Barres, Choix, Courbes, Curseur, Nombre, Recherche, Telecharger, Volumes } from "./elements.jsx";
@@ -43,7 +43,7 @@ export function Ensemble({ D, nom, fiche }) {
   const departements = D.territoires.code.filter((c) => c !== REGION).map((c) => ({ cle: c, nom: nomTerritoire(D, c), valeur: territoire(D, c, e.type, e.periode)?.m2 })).filter((l) => l.valeur).sort((x, y) => y.valeur - x.valeur);
   return (
     <Gabarit nom={nom} fiche={fiche} aide="Glissez pour tourner à 360°, molette pour zoomer, cliquez sur une commune pour y plonger."
-      conclusion={rangs.length > 1 ? <>Le mètre carré vaut <b>{decimal(m2[cher] / m2[abordable])} fois plus</b> à {court(D.zones.nom[cher])} qu'à {court(D.zones.nom[abordable])}.</> : <>Le mètre carré médian vaut <b>{eurosM2(t.m2)}</b>.</>}>
+      conclusion={rangs.length > 1 ? <>Le mètre carré vaut <b>{decimal(m2[cher] / m2[abordable])} fois plus</b> {versCommune(court(D.zones.nom[cher]))} qu'{versCommune(court(D.zones.nom[abordable]))}.</> : <>Le mètre carré médian vaut <b>{eurosM2(t.m2)}</b>.</>}>
       <div className="vedette"><span>Prix médian au m²</span><strong><Nombre valeur={t.m2} format={eurosM2} /></strong>
         {variation != null && <small>{pourcentage(variation)} {e.periode === TOUTE ? `entre ${debut} et ${fin}` : `par rapport à ${debut}`}, à répartition des ventes constante</small>}</div>
       <dl className="mesures mesures-3">
@@ -67,7 +67,7 @@ export function Carte({ D, nom, fiche }) {
   const part = p.total ? p.zones.length / p.total : 0;
   return (
     <Gabarit nom={nom} fiche={fiche} aide="L'eau monte avec votre budget. Tout ce qu'elle recouvre est à votre portée ; les îlots sombres restent hors d'atteinte."
-      conclusion={<><b><Nombre valeur={p.zones.length} format={entier} duree={500} /> communes sur {entier(p.total)}</b> sont à votre portée.</>}>
+      conclusion={<><b><Nombre valeur={p.zones.length} format={entier} duree={500} /> commune{p.zones.length > 1 ? "s" : ""} sur {entier(p.total)}</b> {p.zones.length > 1 ? "sont" : "est"} à votre portée.</>}>
       <h2>Votre recherche</h2>
       <Curseur titre="Mon budget" valeur={e.budget} min={50000} max={2000000} pas={5000} log format={euros} onChange={(budget) => changer({ budget })} />
       <Curseur titre="Surface souhaitée" valeur={e.surface} min={9} max={200} pas={1} format={surface} onChange={(s) => changer({ surface: s })} />
@@ -109,7 +109,7 @@ export function Evolution({ D, nom, fiche }) {
   const [hausses, baisses] = [ecarts.filter(([, v]) => v > 0).slice(0, 4), ecarts.filter(([, v]) => v < 0).slice(-4).reverse()];
   return (
     <Gabarit nom={nom} fiche={fiche} aide="Au départ, toutes les communes sont à la même hauteur. Celles qui montent s'élèvent en orange, celles qui baissent s'enfoncent en bleu."
-      conclusion={liste.length < 2 ? "Il faut au moins deux années de données pour mesurer une évolution." : rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)}{"\u00a0"}%</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
+      conclusion={liste.length < 2 ? "Il faut au moins deux années de données pour mesurer une évolution." : rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : globale == null ? "Pas assez de ventes pour mesurer une évolution." : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)}{"\u00a0"}%</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
       {liste.length > 1 && <div className="temps">
         <button className="bouton bouton-plein" onClick={() => changer(e.lecture ? { lecture: false } : { lecture: true, annee: rang === liste.length - 1 ? +debut : +annee })}>{e.lecture ? "Pause" : "Lancer le temps"}</button>
         <Choix titre="Année" valeur={annee} onChange={(a) => changer({ annee: +a, lecture: false })} options={liste.map((a) => [a, a])} />
@@ -153,7 +153,7 @@ export function Statistiques({ D, nom }) {
 
 export function Comparer({ D, nom }) {
   const e = useEtat();
-  // Duel d'ouverture : la commune la plus chère contre une ville abordable.
+  // Face-à-face d'ouverture : la commune la plus chère contre une ville abordable.
   useEffect(() => {
     if (e.a != null || e.b != null) return;
     const [premiere] = classement(D, { territoire: REGION, type: TOUS, periode: TOUTE });
@@ -164,7 +164,7 @@ export function Comparer({ D, nom }) {
   const [grand, petit] = prets && m2(a.t) > m2(b.t) ? [a, b] : [b, a];
   return (
     <Gabarit nom={nom} aide="Choisissez deux communes : elles s'arrachent à la carte et se percutent à la même échelle."
-      conclusion={prets ? <>Avec {euros(e.budget)}, vous achetez <b>{surface(m2(grand.t))}</b> à {court(D.zones.nom[grand.i])}, et <b>{surface(m2(petit.t))}</b> à {court(D.zones.nom[petit.i])}.</> : "Pas assez de données pour comparer ces deux communes."}>
+      conclusion={prets ? <>Avec {euros(e.budget)}, vous achetez <b>{surface(m2(grand.t))}</b> {versCommune(court(D.zones.nom[grand.i]))}, et <b>{surface(m2(petit.t))}</b> {versCommune(court(D.zones.nom[petit.i]))}.</> : "Pas assez de données pour comparer ces deux communes."}>
       {cotes.map(({ c, i, couleur }) => <div key={c} className="rival" style={{ "--cote": couleur }}><strong>{i == null ? "" : D.zones.nom[i]}</strong><Recherche D={D} titre={`Changer la commune ${c.toUpperCase()}`} invite="Changer de commune" onChoix={(v) => changer({ [c]: v })} /></div>)}
       <Curseur titre="Même budget pour les deux" valeur={e.budget} min={50000} max={2000000} pas={5000} log format={euros} onChange={(budget) => changer({ budget })} />
       {prets && <>

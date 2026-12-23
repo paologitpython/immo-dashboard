@@ -25,29 +25,33 @@ function Relief({ moteur, D, pointeur }) {
   ], [moteur]);
   const maille = useRef();
   const lireScene = useThree((s) => s.get);
-  const reperage = useMemo(() => ({ cible: new WebGLRenderTarget(1, 1), pixel: new Uint8Array(4), minuteur: 0, occupe: false }), []);
+  const reperage = useMemo(() => ({ cible: new WebGLRenderTarget(1, 1), minuteur: 0, occupe: false }), []);
 
-  // Survol : on dessine le seul pixel sous le pointeur, où la couleur donne le numéro de la commune.
-  // Au plus un repérage toutes les 60 ms, et seulement si la souris ou la carte a bougé.
-  const reperer = () => {
-    const p = pointeur.current, r = reperage, { gl, camera, scene, size } = lireScene();
-    r.minuteur = 0;
-    if (!p.present || p.glisse || !maille.current) return;
-    if (r.occupe) { moteur.demanderReperage(); return; }
-    r.occupe = true;
+  // Commune en un point de l'écran : on dessine ce seul pixel, où la couleur donne son numéro.
+  moteur.sonder = async (x, y) => {
+    const { gl, camera, scene, size } = lireScene(), pixel = new Uint8Array(4);
+    if (!maille.current) return null;
     const { offsetX, offsetY } = camera.view ?? { offsetX: 0, offsetY: 0 };
     const caches = scene.children.filter((o) => o !== maille.current && o.visible);
     caches.forEach((o) => { o.visible = false; });
     maille.current.material = mr;
-    camera.setViewOffset(size.width, size.height, offsetX + p.x, offsetY + p.y, 1, 1);
-    gl.setRenderTarget(r.cible); gl.setClearColor(0, 1); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null);
+    camera.setViewOffset(size.width, size.height, offsetX + x, offsetY + y, 1, 1);
+    gl.setRenderTarget(reperage.cible); gl.setClearColor(0, 1); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null);
     camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
     maille.current.material = m;
     caches.forEach((o) => { o.visible = true; });
-    gl.readRenderTargetPixelsAsync(r.cible, 0, 0, 1, 1, r.pixel).then(() => {
-      const i = r.pixel[0] + r.pixel[1] * 256 - 1, survol = i >= 0 && p.present && !p.glisse ? i : null;
-      survoler(survol);
-    }).catch(() => {}).finally(() => { r.occupe = false; });
+    await gl.readRenderTargetPixelsAsync(reperage.cible, 0, 0, 1, 1, pixel);
+    const i = pixel[0] + pixel[1] * 256 - 1;
+    return i >= 0 ? i : null;
+  };
+  // Survol : au plus un repérage toutes les 60 ms, et seulement si la souris ou la carte a bougé.
+  const reperer = () => {
+    const p = pointeur.current, r = reperage;
+    r.minuteur = 0;
+    if (!p.present || p.glisse) return;
+    if (r.occupe) { moteur.demanderReperage(); return; }
+    r.occupe = true;
+    moteur.sonder(p.x, p.y).then((i) => survoler(p.present && !p.glisse ? i : null)).catch(() => {}).finally(() => { r.occupe = false; });
   };
   moteur.demanderReperage = () => { reperage.minuteur ||= setTimeout(reperer, 60); };
   useEffect(() => () => { clearTimeout(reperage.minuteur); reperage.minuteur = 0; }, [reperage]);
@@ -215,10 +219,16 @@ function Fluidite({ moteur, alleger }) {
   return null;
 }
 
+// Certains navigateurs interdisent ce stockage : la qualité est alors simplement remesurée.
+const memoire = {
+  lire: () => { try { return Number(sessionStorage.getItem("qualite")) || 0; } catch { return 0; } },
+  noter: (n) => { try { sessionStorage.setItem("qualite", n); } catch { /* sans importance */ } },
+};
+
 /** La qualité retenue est gardée pour la session : un ordinateur modeste n'est pas remesuré à chaque visite. */
 function useQualite() {
-  const [niveau, setNiveau] = useState(() => (FORCE ? 0 : Math.max(innerWidth < 900 ? 2 : 0, Number(sessionStorage.getItem("qualite")) || 0)));
-  const alleger = () => !FORCE && setNiveau((n) => { const suivant = Math.min(n + 1, NIVEAUX.length - 1); sessionStorage.setItem("qualite", suivant); return suivant; });
+  const [niveau, setNiveau] = useState(() => (FORCE ? 0 : Math.max(innerWidth < 900 ? 2 : 0, memoire.lire())));
+  const alleger = () => !FORCE && setNiveau((n) => { const suivant = Math.min(n + 1, NIVEAUX.length - 1); memoire.noter(suivant); return suivant; });
   return [NIVEAUX[niveau], alleger];
 }
 
@@ -253,7 +263,7 @@ export default function Scene({ D }) {
       const [x, y] = situer(e);
       e.currentTarget.setPointerCapture(e.pointerId);
       doigts.current.set(e.pointerId, [x, y]);
-      Object.assign(pointeur.current, { x, y, present: true, depart: [x, y], glisse: false, instant: performance.now() });
+      Object.assign(pointeur.current, { x, y, present: true, depart: [x, y], glisse: false, pince: doigts.current.size > 1, instant: performance.now() });
       orbite.current.elan = 0;
     },
     onPointerMove: (e) => {
@@ -279,15 +289,15 @@ export default function Scene({ D }) {
       if (p.glisse) invalidate(); else moteur.demanderReperage?.();
     },
     onPointerUp: (e) => {
-      const p = pointeur.current, clic = !p.glisse, tactile = e.pointerType !== "mouse";
+      const p = pointeur.current, clic = !p.glisse && !p.pince;
       doigts.current.delete(e.pointerId);
       p.glisse = orbite.current.actif = false;
       invalidate();
       if (performance.now() - p.instant > 90 || mouvementReduit) orbite.current.elan = 0; // immobile avant de lâcher : pas d'élan
-      // Au doigt, il n'y a pas de survol avant l'appui : on laisse le temps de repérer la commune.
-      if (clic && page !== "comparer" && page !== "statistiques") setTimeout(() => { changer({ choisie: useSurvol.getState().zone }); if (tactile) { p.present = false; survoler(null); } }, tactile ? 220 : 0);
+      // On repère la commune au point cliqué : au doigt, il n'y a pas de survol avant l'appui.
+      if (clic && page !== "comparer" && page !== "statistiques") moteur.sonder(...situer(e)).then((choisie) => changer({ choisie })).catch(() => {});
     },
-    onPointerCancel: (e) => { doigts.current.delete(e.pointerId); pointeur.current.glisse = orbite.current.actif = false; },
+    onPointerCancel: (e) => { doigts.current.delete(e.pointerId); pointeur.current.glisse = orbite.current.actif = false; invalidate(); },
     onPointerLeave: () => { pointeur.current.present = false; survoler(null); },
     onWheel: (e) => { orbite.current.zoom = MathUtils.clamp(orbite.current.zoom * Math.exp(e.deltaY * 0.0011), 0.3, 1.6); invalidate(); },
   };
