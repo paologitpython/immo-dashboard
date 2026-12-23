@@ -2,7 +2,7 @@
 # =============================================================================
 # Point d'entrée du conteneur Docker.
 #
-#   app       (défaut) lance le dashboard Streamlit
+#   app       (défaut) lance le dashboard
 #   pipeline  lance le pipeline de données (options transmises telles quelles)
 #   autre     exécute la commande donnée (utile pour dépanner : « bash »)
 # =============================================================================
@@ -18,11 +18,9 @@ case "${1:-app}" in
         # conteneur. C'est la publication du port (docker-compose.yml) qui
         # décide qui peut réellement s'y connecter.
         #
-        # « exec » remplace ce script par Streamlit : il reçoit directement
+        # « exec » remplace ce script par le serveur : il reçoit directement
         # le signal d'arrêt de « docker stop » et se ferme proprement.
-        exec python -m streamlit run app/main.py \
-            --server.address=0.0.0.0 \
-            --server.port="${PORT:-8501}"
+        exec python app/serveur.py --adresse 0.0.0.0 --port "${PORT:-8501}"
         ;;
     pipeline)
         shift
