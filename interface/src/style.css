@@ -18,7 +18,7 @@ b, strong { font-weight: 650; }
 
 .scene { position: fixed; inset: 0; touch-action: none; cursor: grab; user-select: none; }
 .scene:active { cursor: grabbing; } .scene-survol { cursor: pointer; }
-.sans-relief { display: grid; place-content: center; color: var(--encre-3); }
+.sans-relief { display: grid; place-content: center; text-align: center; padding: 0 420px 0 1.5rem; color: var(--encre-3); } @media (max-width: 899px) { .sans-relief { padding: 0 1.5rem 30dvh; } }
 .etiquettes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .etiquettes span { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .5s; font-size: 13px; font-weight: 600; white-space: nowrap; text-align: center; line-height: 1.25; text-shadow: 0 0 6px var(--nuit), 0 0 14px var(--nuit), 0 1px 2px var(--nuit); }
 .etiquettes b { display: block; font-size: 12px; font-weight: 500; color: var(--encre-2); }
