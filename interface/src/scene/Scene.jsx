@@ -128,7 +128,14 @@ function Decor({ moteur }) {
  * Une image n'est dessinée que si quelque chose bouge : au repos, la carte ne coûte rien.
  */
 function Regie({ moteur, D, orbite, calque }) {
-  const camera = useThree((s) => s.camera);
+  const camera = useThree((s) => s.camera), toile = useThree((s) => s.gl.domElement);
+  // Après une mise en veille, le navigateur peut réinitialiser la carte graphique : il faut alors redessiner.
+  useEffect(() => {
+    const redessiner = () => invalidate();
+    toile.addEventListener("webglcontextrestored", redessiner);
+    document.addEventListener("visibilitychange", redessiner);
+    return () => { toile.removeEventListener("webglcontextrestored", redessiner); document.removeEventListener("visibilitychange", redessiner); };
+  }, [toile]);
   const vue = useRef({ cible: new Vector3(0, 0, 0), distance: 260, azimut: -100, elevation: 62, dx: 0, dy: 0 });
   const point = useMemo(() => new Vector3(), []), memo = useRef({ etat: null, cadre: null, aide: null, relire: 0, traces: [] });
   useEffect(() => {
