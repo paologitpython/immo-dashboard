@@ -1,0 +1,247 @@
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AdditiveBlending, BackSide, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MathUtils, NoToneMapping, ShaderMaterial, Vector3, WebGLRenderTarget } from "three";
+import { TOUTE, TOUS, dansTerritoire } from "../calculs.js";
+import { changer, useEtat } from "../etat.js";
+import { COULEURS } from "../palette.js";
+import { HAUTEUR, NUAGE, cadrer, composer } from "./composition.js";
+import { Moteur, construireRelief, mesurerFormes, mouvementReduit } from "./moteur.js";
+import * as shaders from "./shaders.js";
+
+const RAD = Math.PI / 180;
+const matiere = (nom, uniforms, options) => new ShaderMaterial({ ...shaders[nom], uniforms, ...options });
+/** Rapproche une valeur de sa cible, à la même vitesse quel que soit le nombre d'images par seconde. */
+const suivre = (u, cible, vitesse, dt) => { u.value = MathUtils.damp(u.value, cible, vitesse, dt); };
+
+function Relief({ moteur, D, pointeur }) {
+  const { relief, aretes } = useMemo(() => construireRelief(D, moteur.formes), [D, moteur]);
+  const [m, ma, mr] = useMemo(() => [
+    matiere("RELIEF", moteur.u, { side: DoubleSide }), matiere("ARETES", moteur.u, { transparent: true, depthWrite: false }), matiere("REPERAGE", moteur.u, { side: DoubleSide }),
+  ], [moteur]);
+  const maille = useRef();
+  const reperage = useMemo(() => ({ cible: new WebGLRenderTarget(1, 1), pixel: new Uint8Array(4), prochain: 0, occupe: false }), []);
+
+  // Survol : on dessine le seul pixel sous le pointeur, où la couleur donne le numéro de la commune.
+  useFrame(({ gl, camera, scene, size, clock }) => {
+    const p = pointeur.current, r = reperage;
+    if (!p.present || p.glisse || r.occupe || clock.elapsedTime < r.prochain || !maille.current) return;
+    r.prochain = clock.elapsedTime + 0.07;
+    r.occupe = true;
+    const { offsetX, offsetY } = camera.view ?? { offsetX: 0, offsetY: 0 };
+    const caches = scene.children.filter((o) => o !== maille.current && o.visible);
+    caches.forEach((o) => { o.visible = false; });
+    maille.current.material = mr;
+    camera.setViewOffset(size.width, size.height, offsetX + p.x, offsetY + p.y, 1, 1);
+    gl.setRenderTarget(r.cible); gl.setClearColor(0, 1); gl.clear(); gl.render(scene, camera); gl.setRenderTarget(null);
+    camera.setViewOffset(size.width, size.height, offsetX, offsetY, size.width, size.height);
+    maille.current.material = m;
+    caches.forEach((o) => { o.visible = true; });
+    gl.readRenderTargetPixelsAsync(r.cible, 0, 0, 1, 1, r.pixel).then(() => {
+      const i = r.pixel[0] + r.pixel[1] * 256 - 1, survol = i >= 0 && pointeur.current.present ? i : null;
+      if (useEtat.getState().survol !== survol) changer({ survol });
+    }).finally(() => { r.occupe = false; });
+  });
+  return (
+    <>
+      <mesh ref={maille} geometry={relief} material={m} frustumCulled={false} />
+      <lineSegments geometry={aretes} material={ma} frustumCulled={false} renderOrder={1} />
+    </>
+  );
+}
+
+function dansAnneau(x, z, anneau) {
+  let dedans = false;
+  for (let i = 0, j = anneau.length - 1; i < anneau.length; j = i++) {
+    const [[xi, zi], [xj, zj]] = [anneau[i], anneau[j]];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+
+function Ventes({ moteur, D }) {
+  const { territoire, type, periode } = useEtat();
+  const geometrie = useMemo(() => {
+    const v = D.ventes, [p, nuage, teinte, graine] = [[], [], [], []];
+    const couleurs = [new Color(COULEURS.Appartement), new Color(COULEURS.Maison)], { m2 } = D.prixZone[TOUS][TOUTE];
+    v.zone.forEach((i, k) => {
+      const f = moteur.formes[i], anneau = D.zones.contour[i]?.[0];
+      // La vente est placée au hasard dans sa commune : l'adresse exacte n'est pas dans l'échantillon.
+      let [x, z] = [f.x, f.z];
+      for (let essai = 0; anneau && essai < 12; essai++) {
+        const [u, w] = [f.x + (Math.random() - 0.5) * 2 * f.rayon, f.z + (Math.random() - 0.5) * 2 * f.rayon];
+        if (dansAnneau(u, w, anneau)) { [x, z] = [u, w]; break; }
+      }
+      p.push(x, (m2[i] ?? 0) * HAUTEUR * 0.1, z);
+      nuage.push(NUAGE.x(v.surface[k]) + (Math.random() - 0.5) * 0.5, NUAGE.y(v.m2[k]), NUAGE.z(v.pieces[k]) + (Math.random() - 0.5) * 3);
+      const c = couleurs[v.maison[k]]; teinte.push(c.r, c.g, c.b); graine.push(Math.random());
+    });
+    const g = new BufferGeometry();
+    for (const [nom, valeurs, t] of [["position", p, 3], ["nuage", nuage, 3], ["teinte", teinte, 3], ["graine", graine, 1], ["visible", new Float32Array(graine.length).fill(1), 1]])
+      g.setAttribute(nom, new Float32BufferAttribute(valeurs, t));
+    return g;
+  }, [D, moteur]);
+  useEffect(() => {
+    const a = geometrie.attributes.visible, v = D.ventes;
+    v.zone.forEach((i, k) => {
+      const garde = dansTerritoire(D, i, territoire) && (type === TOUS || (type === "Maison") === !!v.maison[k]) && (periode === TOUTE || String(v.annee[k]) === periode);
+      a.array[k] = garde ? 1 : 0;
+    });
+    a.needsUpdate = true;
+  }, [D, geometrie, territoire, type, periode]);
+  const m = useMemo(() => matiere("VENTES", moteur.u, { transparent: true, depthWrite: false, blending: AdditiveBlending }), [moteur]);
+  return <points geometry={geometrie} material={m} frustumCulled={false} renderOrder={3} />;
+}
+
+function Decor({ moteur }) {
+  const mer = useRef();
+  const [ciel, sol, maree] = useMemo(() => [
+    matiere("CIEL", moteur.u, { side: BackSide, depthWrite: false, depthTest: false }), matiere("SOL", moteur.u, { transparent: true }),
+    matiere("MAREE", moteur.u, { transparent: true, depthWrite: false, side: DoubleSide }),
+  ], [moteur]);
+  useFrame(() => { mer.current.position.y = moteur.u.uMaree.value; mer.current.visible = moteur.u.uMareeActive.value > 0.01; });
+  return (
+    <>
+      <mesh material={ciel} renderOrder={-2} frustumCulled={false}><sphereGeometry args={[500, 32, 24]} /></mesh>
+      <mesh material={sol} rotation-x={-Math.PI / 2} position-y={-0.05} renderOrder={-1}><circleGeometry args={[270, 64]} /></mesh>
+      <mesh ref={mer} material={maree} rotation-x={-Math.PI / 2} renderOrder={2}><circleGeometry args={[105, 96]} /></mesh>
+    </>
+  );
+}
+
+/** Caméra, temps et étiquettes : tout ce qui change à chaque image, sans repasser par React. */
+function Regie({ moteur, D, orbite, calque }) {
+  const camera = useThree((s) => s.camera);
+  const vue = useRef({ cible: new Vector3(0, 0, 0), distance: 260, azimut: -100, elevation: 62, dx: 0, dy: 0 });
+  const point = useMemo(() => new Vector3(), []);
+  useFrame(({ clock, size }, brut) => {
+    const dt = Math.min(brut, 0.4), { u } = moteur, e = useEtat.getState(), v = vue.current, o = orbite.current;
+    u.uTemps.value = clock.elapsedTime;
+    u.uMix.value += dt; u.uChoc.value += dt; u.uPluie.value += dt;
+    suivre(u.uApparition, 1, 1.6, dt);
+    suivre(u.uMareeActive, e.page === "carte" ? 1 : 0, 3, dt);
+    suivre(u.uMaree, e.page === "carte" ? (e.budget / e.surface) * HAUTEUR : 0, 3.6, dt);
+    u.uNuage.value = MathUtils.clamp(u.uNuage.value + (e.page === "statistiques" ? dt / 2.4 : -dt / 1.3), 0, 1);
+    u.uSurvol.value = e.survol ?? -1; u.uChoisie.value = e.choisie ?? -1;
+
+    const c = cadrer(e, D, moteur.formes), etroit = size.width < 900, vitesse = mouvementReduit ? 60 : o.actif ? 9 : 2.1;
+    v.cible.x = MathUtils.damp(v.cible.x, c.cible[0], vitesse, dt); v.cible.y = MathUtils.damp(v.cible.y, c.cible[1], vitesse, dt); v.cible.z = MathUtils.damp(v.cible.z, c.cible[2], vitesse, dt);
+    const recul = etroit ? Math.max(1, 1.75 / (size.width / (size.height * 0.6))) : Math.max(1, 1.5 / (size.width / size.height));
+    v.distance = MathUtils.damp(v.distance, c.distance * o.zoom * recul, vitesse, dt);
+    const derive = mouvementReduit || o.actif ? 0 : Math.sin(clock.elapsedTime * 0.13) * 5;
+    v.azimut = MathUtils.damp(v.azimut, c.azimut + o.azimut + derive, vitesse, dt);
+    v.elevation = MathUtils.damp(v.elevation, MathUtils.clamp(c.elevation + o.elevation, 5, 86), vitesse, dt);
+    const [a, h] = [v.azimut * RAD, v.elevation * RAD];
+    camera.position.set(v.cible.x + v.distance * Math.sin(a) * Math.cos(h), v.cible.y + v.distance * Math.sin(h), v.cible.z + v.distance * Math.cos(a) * Math.cos(h));
+    camera.lookAt(v.cible);
+    // La scène se décale pour ne jamais passer sous le panneau.
+    v.dx = MathUtils.damp(v.dx, etroit ? 0 : 150, 3, dt); v.dy = MathUtils.damp(v.dy, etroit ? size.height * 0.07 : -size.height * 0.045, 3, dt);
+    camera.setViewOffset(size.width, size.height, v.dx, v.dy, size.width, size.height);
+    camera.updateMatrixWorld();
+
+    // Une étiquette qui en recouvrirait une autre s'efface : la première de la liste a priorité.
+    const titre = document.querySelector(".titre .aide")?.getBoundingClientRect(), prises = [];
+    [...(calque.current?.children ?? [])].forEach((el, k) => {
+      const cible = moteur.etiquettes[k];
+      if (!cible) return;
+      if (cible.xyz) point.set(...cible.xyz); else { const [x, z, , haut] = moteur.lire(cible.i); point.set(x, haut + (e.page === "comparer" ? 4 : 1.2), z); }
+      point.project(camera);
+      const [px, py, demi] = [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height, cible.texte.length * 3.8 + 6], haut = cible.sous ? 36 : 20;
+      const libre = !prises.some(([x, y, l, t]) => Math.abs(x - px) < l + demi && py - haut < y && y - t < py);
+      const visible = libre && point.z < 1 && u.uMix.value > 1.5 && px > demi && py > haut + 70 && !(titre && px - demi < titre.right && py - haut < titre.bottom) && (etroit || px < size.width - 380 - demi);
+      if (visible) prises.push([px, py, demi, haut]);
+      el.style.opacity = visible ? 1 : 0;
+      el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
+    });
+  });
+  return null;
+}
+
+/** Allège le rendu si l'ordinateur peine : lueurs coupées et définition réduite. */
+function Finitions({ force }) {
+  const [soigne, setSoigne] = useState(force || innerWidth >= 900), setDpr = useThree((s) => s.setDpr);
+  const mesure = useRef({ images: 0, temps: 0 });
+  useFrame((_, dt) => {
+    const m = mesure.current;
+    if (force || m.fini || dt > 0.5) return;
+    m.temps += dt; m.images += 1;
+    if (m.temps < 2.5) return;
+    if (m.images / m.temps < 32) { setSoigne(false); setDpr(1); m.fini = true; }
+    Object.assign(m, { images: 0, temps: 0 });
+  });
+  return soigne ? (
+    <EffectComposer multisampling={4}>
+      <Bloom mipmapBlur intensity={0.85} luminanceThreshold={0.42} luminanceSmoothing={0.35} radius={0.72} />
+      <Vignette offset={0.22} darkness={0.62} />
+    </EffectComposer>
+  ) : null;
+}
+
+export default function Scene({ D }) {
+  const moteur = useMemo(() => new Moteur(D.zones.code.length, mesurerFormes(D)), [D]);
+  const etat = useEtat(), { page, territoire, type, periode, seuil, sens, annee, a, b } = etat;
+  const [etiquettes, setEtiquettes] = useState([]);
+  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, actif: false }), pointeur = useRef({ x: 0, y: 0, present: false, glisse: false });
+  const doigts = useRef(new Map()), calque = useRef(), avant = useRef({});
+
+  useEffect(() => {
+    const premiere = !avant.current.page, change = avant.current.page !== page, pluie = premiere && page === "ensemble" && !mouvementReduit;
+    const composition = composer(useEtat.getState(), D, moteur.formes);
+    if (pluie) { moteur.u.uPluie.value = -0.5; moteur.u.uChoc.value = -2.1; }
+    moteur.viser(composition, pluie ? 1.9 : 0, page === "comparer");
+    if (page === "comparer" && a != null && b != null) moteur.u.uChoc.value = -1.15;
+    if (change) Object.assign(orbite.current, { azimut: 0, elevation: 0, zoom: 1 });
+    avant.current = { page };
+    setEtiquettes(composition.etiquettes);
+  }, [D, moteur, page, territoire, type, periode, seuil, sens, annee, a, b]);
+  useEffect(() => { orbite.current.zoom = 1; }, [etat.choisie, territoire]);
+
+  const situer = (e) => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const gestes = {
+    onPointerDown: (e) => {
+      const [x, y] = situer(e);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      doigts.current.set(e.pointerId, [x, y]);
+      Object.assign(pointeur.current, { x, y, present: true, depart: [x, y], glisse: false });
+      if (useEtat.getState().intro) changer({ intro: false });
+    },
+    onPointerMove: (e) => {
+      const [x, y] = situer(e), p = pointeur.current, o = orbite.current, ancien = doigts.current.get(e.pointerId);
+      if (ancien) {
+        if (doigts.current.size === 2) {
+          const autre = [...doigts.current].find(([id]) => id !== e.pointerId)[1], l = (q) => Math.hypot(q[0] - autre[0], q[1] - autre[1]) || 1;
+          o.zoom = MathUtils.clamp((o.zoom * l(ancien)) / l([x, y]), 0.3, 1.6); p.glisse = true;
+        } else if (p.glisse || Math.hypot(x - p.depart[0], y - p.depart[1]) > 5) {
+          p.glisse = o.actif = true;
+          o.azimut -= (x - ancien[0]) * 0.28; o.elevation = MathUtils.clamp(o.elevation + (y - ancien[1]) * 0.2, -50, 55);
+        }
+        doigts.current.set(e.pointerId, [x, y]);
+      }
+      Object.assign(p, { x, y, present: true });
+    },
+    onPointerUp: (e) => {
+      const p = pointeur.current, clic = !p.glisse, tactile = e.pointerType !== "mouse";
+      doigts.current.delete(e.pointerId);
+      p.glisse = orbite.current.actif = false;
+      // Au doigt, il n'y a pas de survol avant l'appui : on laisse le temps de repérer la commune.
+      if (clic && page !== "comparer" && page !== "statistiques") setTimeout(() => { changer({ choisie: useEtat.getState().survol }); if (tactile) { p.present = false; changer({ survol: null }); } }, tactile ? 220 : 0);
+    },
+    onPointerCancel: (e) => { doigts.current.delete(e.pointerId); pointeur.current.glisse = orbite.current.actif = false; },
+    onPointerLeave: () => { pointeur.current.present = false; changer({ survol: null }); },
+    onWheel: (e) => { orbite.current.zoom = MathUtils.clamp(orbite.current.zoom * Math.exp(e.deltaY * 0.0011), 0.3, 1.6); },
+  };
+  return (
+    <div className={`scene ${etat.survol != null ? "scene-survol" : ""}`} {...gestes} role="img" aria-label="Carte en relief des prix de l'immobilier en Île-de-France. Les mêmes chiffres sont dans le panneau.">
+      <Canvas dpr={[1, 1.75]} camera={{ fov: 33, near: 1, far: 1200, position: [0, 200, 200] }} gl={{ toneMapping: NoToneMapping, powerPreference: "high-performance", antialias: true }}>
+        <Regie moteur={moteur} D={D} orbite={orbite} calque={calque} />
+        <Decor moteur={moteur} />
+        <Relief moteur={moteur} D={D} pointeur={pointeur} />
+        <Ventes moteur={moteur} D={D} />
+        <Finitions force={new URLSearchParams(location.search).get("qualite") === "haute"} />
+      </Canvas>
+      <div className="etiquettes" ref={calque} aria-hidden>
+        {etiquettes.map((e) => <span key={e.i ?? e.texte} className={e.xyz ? "axe" : ""}>{e.texte}{e.sous && <b>{e.sous}</b>}</span>)}
+      </div>
+    </div>
+  );
+}
