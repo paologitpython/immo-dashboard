@@ -11,5 +11,7 @@ export const euros = si((v) => `${ENTIER.format(v)}\u00a0€`);
 export const eurosM2 = si((v) => `${ENTIER.format(v)}\u00a0€/m²`);
 export const surface = si((v) => `${ENTIER.format(v)}\u00a0m²`);
 export const pourcentage = si((v) => `${v > 0 ? "+" : ""}${DIXIEME.format(v * 100)}\u00a0%`);
+/** Contraction devant un nom de commune : « au Vésinet », « aux Lilas », « à Meaux ». */
+export const versCommune = (nom) => (/^Le /.test(nom) ? `au ${nom.slice(3)}` : /^Les /.test(nom) ? `aux ${nom.slice(4)}` : `à ${nom}`);
 /** « Paris 6e Arrondissement » -> « Paris 6e ». */
 export const court = (nom) => nom.replace(" Arrondissement", "");

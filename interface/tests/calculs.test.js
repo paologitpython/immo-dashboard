@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { REGION, TOUS, TOUTE, base100, classement, csv, lisser, portee, territoire, variationTerritoire, variations } from "../src/calculs.js";
+import { versCommune } from "../src/formats.js";
 import { composer } from "../src/scene/composition.js";
 
 const D = JSON.parse(readFileSync(new URL("../public/donnees.json", import.meta.url)));
@@ -56,6 +57,16 @@ test("aucun arrondissement parisien n'est en hausse entre 2021 et 2025", () => {
 
 test("la base 100 part de 100 et garde les mois absents", () => {
   assert.deepEqual(base100([null, 50, null, 75]), [null, 100, null, 150]);
+});
+
+test("chaque combinaison de filtres a de quoi remplir les pages", () => {
+  const annees = D.meta.perimetre.annees.map(String);
+  for (const terr of D.territoires.code) for (const type of [TOUS, "Appartement", "Maison"]) for (const periode of [TOUTE, ...annees]) {
+    const cle = `${terr}|${type}|${periode}`;
+    assert.ok(D.distribution[cle] && D.typologie[cle], cle);
+    assert.ok(classement(D, { territoire: terr, type, periode }, 10).length, cle);
+  }
+  assert.deepEqual(["Le Vésinet", "Les Lilas", "Meaux"].map(versCommune), ["au Vésinet", "aux Lilas", "à Meaux"]);
 });
 
 test("un budget trop faible ne recouvre aucune commune", () => {

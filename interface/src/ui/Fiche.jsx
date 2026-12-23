@@ -1,4 +1,4 @@
-import { annees, rival, variations, zone } from "../calculs.js";
+import { TOUTE, annees, rival, variations, zone } from "../calculs.js";
 import { aller, changer, useEtat } from "../etat.js";
 import { court, entier, euros, eurosM2, pourcentage, surface } from "../formats.js";
 import { COULEURS } from "../palette.js";
@@ -14,7 +14,7 @@ export default function Fiche({ D, i }) {
       <h2 className="nom">{D.zones.nom[i]}</h2>
       <p className="note">{D.territoires.nom[D.territoires.code.indexOf(D.zones.dep[i])]} ({D.zones.dep[i]}), {entier(D.zones.population[i])} habitants</p>
       {!t ? <p className="note">Aucune vente pour cette sélection dans cette commune.</p> : <>
-        <div className="vedette"><span>Prix médian au m²</span><strong><Nombre valeur={t.m2} format={eurosM2} /></strong><small>La moitié des ventes entre {eurosM2(t.q1)} et {eurosM2(t.q3)}</small></div>
+        <div className="vedette"><span>Prix médian au m², {periode === TOUTE ? `${liste[0]} à ${liste.at(-1)}` : periode}</span><strong><Nombre valeur={t.m2} format={eurosM2} /></strong><small>La moitié des ventes entre {eurosM2(t.q1)} et {eurosM2(t.q3)}</small></div>
         <dl className="mesures">
           <div><dt>Ventes</dt><dd>{entier(t.n)}</dd></div><div><dt>Bien médian</dt><dd>{euros(t.prix)}</dd></div>
           <div><dt>Surface médiane</dt><dd>{surface(t.surface)}</dd></div>{liste.length > 1 && <div><dt>{liste[0]} à {liste.at(-1)}</dt><dd>{pourcentage(variation)}</dd></div>}
