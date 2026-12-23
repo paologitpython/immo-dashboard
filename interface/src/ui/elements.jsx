@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { csv } from "../calculs.js";
+import { entier } from "../formats.js";
 
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -105,6 +106,22 @@ export function Courbes({ series, axe, format, reperes, hauteur = 150 }) {
         {series.map((s) => <path key={`${s.nom}${trace(s.valeurs)}`} d={trace(s.valeurs)} pathLength={1} className={s.valeurs.includes(null) ? "" : "trace"} fill="none" stroke={s.couleur} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />)}
         {vu != null && <line x1={x(vu)} x2={x(vu)} y1={8} y2={h - bas} className="viseur" />}
         {vu != null && series.map((s) => s.valeurs[vu] != null && <circle key={s.nom} cx={x(vu)} cy={y(s.valeurs[vu])} r={4} fill={s.couleur} />)}
+      </svg>
+    </figure>
+  );
+}
+
+/** Barres mensuelles empilées par type de bien. */
+export function Volumes({ series, axe, reperes, hauteur = 110 }) {
+  const [vu, setVu] = useState(null), [l, h] = [340, hauteur], total = axe.map((_, i) => series.reduce((s, x) => s + (x.valeurs[i] ?? 0), 0)), max = Math.max(...total);
+  const pas = l / axe.length, i0 = vu ?? axe.length - 1;
+  return (
+    <figure className="graphique">
+      <figcaption>{series.map((s) => <span key={s.nom}><i style={{ background: s.couleur }} />{s.nom} <b className="chiffres">{entier(s.valeurs[i0] ?? 0)}</b></span>)}<span className="quand">{axe[i0]}</span></figcaption>
+      <svg viewBox={`0 0 ${l} ${h}`} role="img" aria-label="Nombre de ventes par mois" onPointerLeave={() => setVu(null)}
+        onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setVu(Math.max(0, Math.min(axe.length - 1, Math.floor(((e.clientX - r.left) / r.width) * axe.length)))); }}>
+        {reperes.map(([i, t]) => <text key={i} x={i * pas} y={h - 4}>{t}</text>)}
+        {axe.map((m, i) => { let base = h - 20; return series.map((s) => { const g = ((s.valeurs[i] ?? 0) / max) * (h - 28); base -= g; return <rect key={s.nom + m} x={i * pas} y={base} width={pas - 1} height={g} fill={s.couleur} opacity={vu == null || vu === i ? 1 : 0.45} />; }); })}
       </svg>
     </figure>
   );

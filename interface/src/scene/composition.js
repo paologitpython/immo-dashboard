@@ -3,12 +3,17 @@
 import { Color } from "three";
 import { SEUIL_CARTE, classement, dansTerritoire, variations } from "../calculs.js";
 import { court, eurosM2, pourcentage } from "../formats.js";
-import { COULEURS, couleurPrix } from "../palette.js";
+import { COULEURS, couleurPrix, rampe } from "../palette.js";
 
 export const HAUTEUR = 1 / 560; // unités de scène par euro au m²
 const PLAT = 0.12, ANGLE_OR = Math.PI * (3 - Math.sqrt(5));
 const [ETEINT, STABLE, HAUSSE, BAISSE] = [COULEURS.eteint, COULEURS.stable, COULEURS.hausse, COULEURS.baisse].map((c) => new Color(c));
 const REPERES = ["75104", "78646", "77284", "77288", "95127", "91223", "77186", "78517", "77379", "78361"];
+/** Autres lectures du relief : la hauteur et la couleur suivent l'indicateur, de sa plus petite à sa plus grande valeur. */
+export function etalonner(valeurs) {
+  const [min, max] = [Math.min(...valeurs), Math.max(...valeurs)];
+  return { min, max, hauteur: (v) => 1 + (v / max) * 23, couleur: (v) => rampe(max > min ? Math.log(v / min) / Math.log(max / min) : 0.5) };
+}
 /** Le nuage de points : surface en abscisse, prix au m² en hauteur, nombre de pièces en profondeur. */
 export const NUAGE = { x: (s) => (Math.min(s, 160) / 160) * 108 - 54, y: (p) => (Math.min(p, 16000) / 16000) * 46 + 1, z: (n) => 12 - Math.min(n, 7) * 4 };
 
@@ -25,9 +30,9 @@ export function composer(etat, D, formes) {
   D.zones.code.forEach((_, i) => auSol(i));
 
   if (page === "ensemble" || page === "carte") {
-    D.zones.code.forEach((_, i) => {
-      if (dansTerritoire(D, i, territoire) && n[i] >= SEUIL_CARTE) poser(i, formes[i].x, formes[i].z, 1, m2[i] * HAUTEUR, couleurPrix(m2[i]), 1);
-    });
+    const zones = classement(D, etat, SEUIL_CARTE), valeurs = D.prixZone[type][periode][etat.indicateur];
+    const autre = page === "ensemble" && etat.indicateur !== "m2" && zones.length ? etalonner(zones.map((i) => valeurs[i])) : null;
+    for (const i of zones) poser(i, formes[i].x, formes[i].z, 1, autre ? autre.hauteur(valeurs[i]) : m2[i] * HAUTEUR, autre ? autre.couleur(valeurs[i]) : couleurPrix(m2[i]), 1);
     for (const code of REPERES) {
       const i = D.zones.code.indexOf(code);
       if (dansTerritoire(D, i, territoire)) etiquettes.push({ i, texte: code === "75104" ? "Paris" : D.zones.nom[i] });

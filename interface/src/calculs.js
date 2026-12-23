@@ -59,6 +59,9 @@ export function portee(D, filtres, budget, surface) {
   return { plafond, total: zones.length, zones: zones.filter((i) => m2[i] <= plafond) };
 }
 
+/** Ramène une série à 100 à sa première valeur : on compare les rythmes, pas les niveaux. */
+export const base100 = (serie) => { const depart = serie.find((v) => v != null); return serie.map((v) => (v == null ? null : (v / depart) * 100)); };
+
 /** Moyenne glissante sur 3 mois : les médianes mensuelles sont en dents de scie. */
 export const lisser = (serie, largeur = 3) => serie.map((_, i) => {
   const v = serie.slice(Math.max(0, i - largeur + 1), i + 1).filter((x) => x != null);
