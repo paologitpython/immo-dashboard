@@ -35,7 +35,7 @@ export function composer(etat, D, formes) {
     for (const i of zones) poser(i, formes[i].x, formes[i].z, 1, autre ? autre.hauteur(valeurs[i]) : m2[i] * HAUTEUR, autre ? autre.couleur(valeurs[i]) : couleurPrix(m2[i]), 1);
     for (const code of REPERES) {
       const i = D.zones.code.indexOf(code);
-      if (dansTerritoire(D, i, territoire)) etiquettes.push({ i, texte: code === "75104" ? "Paris" : D.zones.nom[i] });
+      if (i >= 0 && dansTerritoire(D, i, territoire)) etiquettes.push({ i, texte: code === "75104" ? "Paris" : D.zones.nom[i] });
     }
   }
 
