@@ -313,8 +313,7 @@ le nettoyage est vérifiable.
 
 L'application compte six pages et trois filtres communs. L'interface, écrite
 avec React et Three.js, montre l'Île-de-France en relief : la carte se tourne à
-360° et se transforme d'une page à l'autre. Elle remplace la première version,
-faite avec Streamlit. Le site construit est versionné et servi par un petit
+360° et se transforme d'une page à l'autre. Le site construit est versionné et servi par un petit
 serveur Python : le déploiement n'a pas besoin de Node. L'application répond à
 la question d'un acheteur, \og où puis-je acheter avec mon budget ?\fg{}, avec
 deux nombres à saisir : c'est un tableau de bord, pas un assistant.
@@ -408,7 +407,7 @@ avec des fins de ligne Windows ne s'exécute plus.
 
 \textbf{Robustesse.} Le tableau~\ref{tab:cas} liste les situations que nous
 avons provoquées. Deux défauts sont apparus pendant ces essais et ont été
-corrigés : le script attendait deux minutes un Streamlit déjà arrêté, et un
+corrigés : le script attendait deux minutes un serveur déjà arrêté, et un
 port pris entre le test et le démarrage faisait échouer le déploiement. Il
 détecte maintenant l'arrêt du processus et réessaie sur le port suivant.
 
@@ -421,7 +420,7 @@ leur délai d'attente à 60 secondes.
 
 Une dernière série d'essais, sous WSL et Git Bash, a corrigé trois défauts :
 la recherche d'un port libre restait figée plus de deux minutes sous WSL~2 en
-réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
+réseau \og mirrored \fg{}, Ctrl+C laissait le serveur tourner, et
 \code{stop} pouvait viser un programme ayant repris le numéro de processus.
 Chacun a maintenant son test.
 
@@ -496,7 +495,7 @@ faisait échouer le contrôle des colonnes.
 
 \textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le
 déploiement sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité. Une tâche, ajoutée avec l'interface 3D,
+principale preuve de portabilité. Une tâche
 reconstruit aussi le site et vérifie qu'il correspond à ses sources.
 
 \begin{table}[h]
