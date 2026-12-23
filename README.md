@@ -255,7 +255,7 @@ immo-dashboard/
 
 | Document | Contenu |
 |---|---|
-| **[Rapport du projet (PDF)](docs/rapport/rapport.pdf)** | Problématique, solution, choix techniques et résultats |
+| **[Rapport du projet (PDF)](docs/rapport/rapport.pdf)** | Le problème de l'acheteur, notre réponse et ses bénéfices |
 | [Feuille de route](docs/feuille_de_route.md) | Vision, versions et décisions d'architecture |
 | [Organisation des données](data/README.md) | Rôle de chaque dossier de données |
 

@@ -6,8 +6,12 @@
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{fontspec}
+\setmainfont{SourceSansPro-Regular.otf}[BoldFont=SourceSansPro-Semibold.otf,
+  ItalicFont=SourceSansPro-RegularIt.otf, BoldItalicFont=SourceSansPro-SemiboldIt.otf]
+\newfontfamily\titre{Montserrat-Bold.otf}[Ligatures=TeX]
+\newfontfamily\titreleger{Montserrat-Medium.otf}[Ligatures=TeX]
 \usepackage[french]{babel}
-\usepackage[a4paper,top=2.2cm,bottom=2.3cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage[a4paper,top=2.3cm,bottom=2.2cm,left=2.4cm,right=2.4cm]{geometry}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -20,166 +24,243 @@
 \usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hidelinks,pdftitle={immo-dashboard : votre budget a une adresse},
+  pdfauthor={Paolo Sakir, Apollinaire Eyitayo Monteiro}]{hyperref}
 
-% --- Couleurs (les mêmes que dans le dashboard) ------------------------------
-\definecolor{bleu}{HTML}{2A78D6}
-\definecolor{bleuclair}{HTML}{CDE2FB}
-\definecolor{gris}{HTML}{52514E}
-\definecolor{grisclair}{HTML}{F1F0EC}
+% --- Couleurs (les mêmes que dans le tableau de bord) ------------------------
+\definecolor{nuit}{HTML}{0C0B22}
+\definecolor{bleu}{HTML}{4B3FC4}
+\definecolor{bleuclair}{HTML}{E4E1FB}
+\definecolor{orange}{HTML}{F2902B}
+\definecolor{gris}{HTML}{55536B}
+\definecolor{grisclair}{HTML}{F4F3FA}
 
 % --- Mise en page ------------------------------------------------------------
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.55em}
-\setlist{itemsep=0.15em,topsep=0.25em,leftmargin=1.4em}
-\titleformat{\section}{\Large\bfseries\color{bleu}}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
-\titlespacing*{\section}{0pt}{1.1em}{0.35em}
-\titlespacing*{\subsection}{0pt}{0.8em}{0.2em}
-\captionsetup{font=small,labelfont=bf,skip=5pt}
-\renewcommand{\arraystretch}{1.18}
+\setlength{\parskip}{0.6em}
+\linespread{1.06}
+\setlist{itemsep=0.2em,topsep=0.25em,leftmargin=1.3em}
+\titleformat{\section}{\titre\LARGE\color{nuit}}{}{0em}{}
+\titleformat{\subsection}{\titre\normalsize\color{bleu}}{}{0em}{}
+\titlespacing*{\section}{0pt}{1.3em}{0.4em}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.1em}
+\captionsetup{font={small,color=gris},labelformat=empty,skip=5pt}
+\renewcommand{\arraystretch}{1.25}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\color{gris}immo-dashboard}
-\fancyhead[R]{\small\color{gris}Ingénierie du code, M2 MoSEF}
-\fancyfoot[C]{\small\thepage}
-\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[R]{\small\color{gris}Votre budget a une adresse}
+\fancyfoot[C]{\small\color{gris}\thepage}
+\renewcommand{\headrulewidth}{0pt}
 
 % \code{texte} : nom de fichier ou commande, soulignés compris.
-\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\code}[1]{{\small\texttt{\detokenize{#1}}}}
+% \chiffre{valeur}{légende} : un chiffre mis en avant.
+\newcommand{\chiffre}[2]{\parbox[t]{0.235\linewidth}{\centering{\titre\LARGE\color{bleu}#1}\\[0.15em]{\small\color{gris}#2}}}
+% \phrase{texte} : une idée forte, détachée du texte.
+\newcommand{\phrase}[1]{\begin{center}\begin{minipage}{0.86\linewidth}\centering\titreleger\large\color{bleu}#1\end{minipage}\end{center}}
+% \barre{rang}{commune}{surface en m²}{couleur}
+\newcommand{\barre}[4]{\node[anchor=east,font=\small] at (-0.15,-#1*0.62) {#2};
+  \fill[#4,rounded corners=1.5pt] (0,-#1*0.62-0.19) rectangle (#3*0.078,-#1*0.62+0.19);
+  \node[anchor=west,font=\small\bfseries] at (#3*0.078+0.08,-#1*0.62) {#3 m²};}
 
 \begin{document}
 
 % =============================================================================
-% Page de titre (intégrée à la première page pour économiser la place)
+% Couverture
 % =============================================================================
-\thispagestyle{plain}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[nuit] (current page.south west) rectangle (current page.north east);
+  \node[inner sep=0] (carte) at ($(current page.center)+(0,-1.6)$)
+    {\includegraphics[width=\paperwidth]{../images/couverture.png}};
+  \foreach \i in {0,...,39} {
+    \fill[nuit,opacity={1-\i/40}] ($(carte.north west)+(0,-\i*0.07)$) rectangle ($(carte.north east)+(0,-\i*0.07-0.07)$);
+    \fill[nuit,opacity={1-\i/40}] ($(carte.south west)+(0,\i*0.05)$) rectangle ($(carte.south east)+(0,\i*0.05+0.05)$);}
+  \fill[nuit] ($(carte.north west)+(-0.1,0.2)$) rectangle ($(carte.north east)+(0.1,-0.08)$);
+  \fill[nuit] ($(carte.south west)+(-0.1,-0.2)$) rectangle ($(carte.south east)+(0.1,0.08)$);
+  \node[anchor=north west,text=white,font=\titreleger\large] at ($(current page.north west)+(2.4,-2.4)$) {immo-dashboard};
+  \node[anchor=north west,text=white,align=left,font=\titre\fontsize{38}{45}\selectfont]
+    at ($(current page.north west)+(2.3,-4.1)$) {Votre budget\\a une adresse.};
+  \node[anchor=north west,text=white!82,align=left,font=\Large]
+    at ($(current page.north west)+(2.4,-8.0)$) {Les prix réellement payés en Île-de-France,\\commune par commune.};
+  \node[anchor=south west,text=white,align=left,font=\large]
+    at ($(current page.south west)+(2.4,2.3)$) {Paolo Sakir\\Apollinaire Eyitayo Monteiro};
+  \node[anchor=south east,text=white!75,align=right]
+    at ($(current page.south east)+(-2.4,2.3)$) {Master 2 MoSEF, Université Paris 1 Panthéon-Sorbonne\\Décembre 2026};
+\end{tikzpicture}
+\end{titlepage}
+\setcounter{page}{1}
+
+% =============================================================================
+\section{320\,000 euros et une question}
+% =============================================================================
+
+Camille a 31 ans, travaille à Paris et s'apprête à acheter son premier
+appartement. La banque a donné son accord : 320\,000~euros. Reste la seule
+question qui compte vraiment : \textbf{où ?}
+
+Son cœur penche pour Vincennes. Avec son budget, elle peut y espérer 37~m².
+Dans la commune voisine, à Montreuil, la même somme en achète 53. Seize
+mètres carrés de plus : une chambre. Personne ne le lui a dit.\footnote{Camille
+est un personnage. Les prix, eux, sont réels : ils proviennent des ventes
+d'appartements enregistrées en 2025 par l'administration fiscale.}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \barre{0}{Paris}{33}{gris!45}
+  \barre{1}{Vincennes}{37}{gris!45}
+  \barre{2}{Montreuil}{53}{orange}
+  \barre{3}{Alfortville}{65}{bleu!75}
+  \barre{4}{Créteil}{90}{bleu!75}
+  \barre{5}{Villeneuve-Saint-Georges}{125}{bleu!75}
+\end{tikzpicture}
+\caption{La surface que 320\,000~€ permettent d'acheter, au prix médian des appartements vendus en 2025.}
+\end{figure}
+
+Un achat immobilier engage pour vingt ans. Pourtant, il se décide souvent avec
+trois onglets ouverts, l'avis d'un proche et une intuition sur les quartiers
+\og qui montent \fg{}. Camille ne manque pas de moyens. Elle manque de repères.
+
+% =============================================================================
+\section{Un marché où l'acheteur avance à l'aveugle}
+% =============================================================================
+
+Trois obstacles séparent Camille d'une bonne décision.
+
+\textbf{Elle voit des prix demandés, pas des prix payés.} Une annonce exprime
+l'espoir d'un vendeur. Elle ne dit rien du montant signé chez le notaire, le
+seul qui permette de négocier.
+
+\textbf{Elle raisonne avec des moyennes qui ne décrivent aucun endroit.} Dans le
+seul Val-de-Marne, le mètre carré d'un appartement va de 2\,568~€ à
+Villeneuve-Saint-Georges à 8\,597~€ à Vincennes. Un prix \og moyen \fg{} du
+département n'aide à choisir ni l'une, ni l'autre.
+
+\textbf{Elle ignore ce qu'elle rate.} On ne visite que les communes auxquelles on
+pense. L'Île-de-France en compte plus de mille deux cents.
+
+Le paradoxe est que la réponse existe. L'État publie chaque vente conclue. Mais
+il la publie pour des machines : 40 fichiers, 2,4~millions de lignes, plusieurs
+lignes pour une même vente et aucun prix au mètre carré. L'information est
+publique ; elle n'est pas accessible.
+
+\phrase{Comment donner à chaque acheteur, sans compétence technique,
+la vision du marché qui lui permet de choisir juste ?}
+
+% =============================================================================
+\section{Notre réponse : un budget, une surface, une carte}
+% =============================================================================
+
+immo-dashboard transforme ces millions de lignes en une réponse immédiate.
+L'acheteur indique son budget et la surface qu'il souhaite ; l'Île-de-France
+apparaît en relief, et les communes à sa portée s'illuminent. Pas de compte à
+créer, pas de tableur, pas de jargon.
+
 \begin{center}
-  {\small Université Paris 1 Panthéon-Sorbonne \quad·\quad Master 2 MoSEF \quad·\quad
-   Ingénierie du code (R.~Rahari)}\\[0.9em]
-  {\huge\bfseries\color{bleu} immo-dashboard}\\[0.35em]
-  {\Large Déployer un tableau de bord immobilier comme en entreprise}\\[0.8em]
-  {\large Paolo SAKIR \quad·\quad Apollinaire Eyitayo MONTEIRO}\\[0.3em]
-  {\small Décembre 2026 \quad·\quad
-   \url{https://github.com/paologitpython/immo-dashboard}}\\[0.2em]
-  {\small Démonstration en ligne : \url{https://immo-dashboard-6cr9.onrender.com}}
-\end{center}
-\vspace{0.2em}
-{\color{bleu}\hrule height 0.8pt}
-\vspace{0.6em}
-
-% =============================================================================
-\section{Problématique métier et réponse apportée}
-% =============================================================================
-
-\textbf{Le problème.} Acheter un logement en Île-de-France est une décision
-lourde, prise avec une information déséquilibrée. Les annonces affichent des
-prix \emph{demandés}, pas les prix réellement payés, et les écarts entre
-communes sont considérables : le mètre carré médian est 11 fois plus cher à
-Paris~6\textsuperscript{e} qu'à Beaumont-du-Gâtinais. Même au sein du
-Val-de-Marne, celui d'un appartement passait en 2025 de 2\,568~€ à
-Villeneuve-Saint-Georges à 8\,597~€ à Vincennes : une moyenne départementale
-ne suffit pas pour décider. L'acheteur risque donc de surpayer, ou d'écarter
-des communes pourtant à sa portée.
-
-L'information existe : l'État publie les ventes conclues. Mais elle est
-inutilisable telle quelle par un particulier : 40 fichiers, 2,4 millions de
-lignes, plusieurs lignes par vente et aucun prix au mètre carré. D'où notre
-problématique :
-
-\begin{center}
-\emph{Comment permettre à un particulier de savoir, sans compétence technique,
-où son budget lui permet d'acheter en Île-de-France, à partir des prix
-réellement payés ?}
+\chiffre{677\,665}{ventes réellement conclues}\hfill
+\chiffre{1\,287}{communes et arrondissements}\hfill
+\chiffre{5 ans}{d'historique, de 2021 à 2025}\hfill
+\chiffre{2}{informations à saisir}
 \end{center}
 
-\textbf{La réponse.} immo-dashboard transforme ces fichiers bruts en un tableau
-de bord. Chaque obstacle de l'acheteur y trouve une réponse
-(tableau~\ref{tab:probleme}).
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}L L l@{}}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l L L >{\bfseries\raggedright\arraybackslash}X@{}}
 \toprule
-Obstacle pour l'acheteur & Réponse de l'application & Page \\
+ & Les annonces & Les données publiques & immo-dashboard \\
 \midrule
-Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
-Il ne sait pas où son budget suffit & Budget et surface saisis : les zones accessibles sont recouvertes par une marée & Carte \\
-Il ne sait pas comparer les communes & Zones les plus chères, les moins chères, et leur rang & Classements \\
-Il hésite entre deux communes & Prix, tendance et surface achetée, face à face & Comparer \\
-Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
-Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
-Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites publiées & Données et méthode \\
+Ce qu'on y lit & Le prix espéré & Le prix payé, en fichiers bruts & Le prix payé, en clair \\
+Ce qu'on y cherche & Un bien & Rien sans savoir programmer & Une commune à sa portée \\
+Ce qu'on en retire & Une liste de visites & Des millions de lignes & Une décision argumentée \\
 \bottomrule
 \end{tabularx}
-\caption{Des obstacles de l'acheteur aux pages du tableau de bord.}
-\label{tab:probleme}
-\end{table}
-
-\textbf{Un exemple.} Camille dispose de 320\,000~€ et hésite entre un
-appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
-budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
-second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui recouvre
-les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
-en 2025, 405 zones sur 433 pour l'appartement, mais aucune à Paris ; 489 sur 757
-pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 10 ventes).
-Elle passe ainsi d'une intuition à une liste de communes à visiter. L'application
-situe un budget ; elle n'estime pas un bien précis, dont l'état ou l'étage ne
-figurent pas dans les données.
-
-\textbf{Pourquoi le déploiement fait partie de la réponse.} Un outil d'aide à
-la décision n'a de valeur que s'il est disponible et à jour. C'est ce que
-garantissent l'installation en une commande, le pipeline rejouable et
-l'instantané de secours décrits dans la suite.
-
-% =============================================================================
-\section{Objectif et résultat}
-% =============================================================================
-
-Côté technique, l'objectif tient en une phrase : cloner le dépôt, exécuter un
-script, et l'application fonctionne, quelle que soit la machine. Nous avons
-donc gardé une application simple et consacré l'essentiel du travail au
-déploiement, à sa robustesse, à sa portabilité et à sa documentation.
-
-\textbf{Le résultat.} Une ligne suffit :
-
-\begin{center}
-\colorbox{grisclair}{\parbox{0.92\linewidth}{\ttfamily\small
-git clone https://github.com/paologitpython/immo-dashboard.git \&\& \\
-\hspace*{1.5em}cd immo-dashboard \&\& ./deploy.sh}}
 \end{center}
 
-Le script choisit Docker s'il est disponible, sinon un environnement virtuel
-Python ; il télécharge les données, calcule les indicateurs et lance le
-tableau de bord. Ce parcours est rejoué automatiquement à chaque modification
-sur des machines neuves sous Linux, macOS et Windows (section~\ref{sec:ci}).
-Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{Lr@{\hspace{2em}}Lr}
-\toprule
-Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 117 \\
-Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
-Communes et arrondissements & 1\,287 & Premier déploiement Docker & 4 min 20 \\
-Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 191 Mo \\
-\bottomrule
-\end{tabularx}
-\caption{Le projet en chiffres (mesures sur un PC sous Windows avec WSL~2, décembre 2026).}
-\label{tab:chiffres}
-\end{table}
-
 % =============================================================================
-\section{Architecture}
+\section{Camille trouve son adresse}
 % =============================================================================
 
-Nous avons repris le schéma d'architecture applicative du cours : une source,
-trois traitements successifs, une interface. La figure~\ref{fig:pipeline}
-montre comment il se traduit dans le dépôt.
+\subsection{Elle découvre tout ce qui lui est ouvert}
 
-\begin{figure}[h]
+Camille saisit 320\,000~€ et 45~m². Une marée monte sur la carte et recouvre
+chaque commune où ce budget suffit. Le verdict surprend : \textbf{405 communes sur
+433}. Paris reste hors de l'eau, mais Clichy, Courbevoie ou Les Lilas, qu'elle
+croyait inaccessibles, sont à sa portée.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\linewidth]{../images/carte.png}
+\caption{La page \og Carte \fg{} : ce que l'eau recouvre est à la portée du budget. Communes d'au moins 10 ventes.}
+\end{figure}
+
+\subsection{Elle confronte son rêve à l'alternative}
+
+Vincennes contre Montreuil. Les deux communes se détachent de la carte et se
+dressent côte à côte, à la même échelle. La différence de prix devient une
+évidence visuelle, et l'arbitrage devient concret : l'adresse, ou la chambre en
+plus.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\linewidth]{../images/comparer.png}
+\caption{La page \og Comparer \fg{} : un même budget, deux communes voisines, 16~m² d'écart.}
+\end{figure}
+
+\subsection{Elle vérifie le moment, puis le prix}
+
+À Montreuil, le prix médian des appartements a reculé de 11,6~\% entre 2021 et
+2025 : elle n'a pas à céder à l'urgence. Et la moitié des ventes s'y est conclue
+entre 4\,785 et 7\,090~€ le mètre carré.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\linewidth]{../images/fiche_commune.png}
+\caption{La fiche de Montreuil : le prix médian, la fourchette habituelle et la tendance.}
+\end{figure}
+
+Cette fourchette change la conversation. Face à un appartement affiché
+7\,500~€/m², Camille sait désormais qu'au moins trois ventes sur quatre se sont
+conclues en dessous. Elle peut demander ce qui justifie l'écart, et négocier avec
+des faits. Elle était arrivée avec une intuition ; elle repart avec une liste de
+communes, un prix de référence et des arguments.
+
+% =============================================================================
+\section{Pourquoi on peut s'y fier}
+% =============================================================================
+
+Une belle carte bâtie sur des chiffres fragiles serait pire que pas de carte du
+tout. La confiance est donc au cœur du produit.
+
+\textbf{Des ventes comparables, rien d'autre.} Nous ne retenons que les ventes
+portant sur un seul appartement ou une seule maison, au prix et à la surface
+connus. Des 2,4~millions de lignes d'origine restent 677\,665 ventes dont chacune
+a un sens.
+
+\textbf{Des chiffres qui ne trompent pas.} Nous affichons des médianes, que
+quelques biens d'exception ne déforment pas. Et nous corrigeons les illusions : le
+prix médian régional semble monter de 1,9~\% entre 2021 et 2025, alors qu'il
+recule de 7,1~\% une fois neutralisé le poids changeant de chaque département et
+type de bien. C'est ce second chiffre que nous montrons.
+
+\textbf{Une méthode ouverte.} Sources, règles et limites sont consultables dans
+l'application, à un clic de la carte.
+
+\textbf{Une promesse tenue, pas exagérée.} immo-dashboard situe un budget dans un
+marché. Il n'estime pas un bien précis : l'état, l'étage ou la vue ne figurent pas
+dans les données publiques, et les tout derniers mois se complètent au fil des
+publications.
+
+% =============================================================================
+\section{Une mécanique conçue pour durer}
+% =============================================================================
+
+Un outil d'aide à la décision n'a de valeur que s'il répond présent. Derrière la
+carte, une chaîne automatique va des données de l'État à l'écran de l'acheteur.
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
     boite/.style={draw=gris!55, fill=grisclair, rounded corners=3pt,
@@ -206,353 +287,60 @@ montre comment il se traduit dans le dépôt.
   \draw[fleche, dashed] (secours.east) -| node[pos=0.27, above, font=\scriptsize, color=gris]
        {si \code{data/final} manque} (front.north);
 \end{tikzpicture}
-\caption{Le pipeline de données. Chaque étape lit le dossier de la précédente
-et n'écrit que dans le sien ; un orchestrateur en Bash les enchaîne.}
-\label{fig:pipeline}
+\caption{De la donnée publique à la décision : une chaîne entièrement automatique.}
 \end{figure}
 
-Deux principes structurent l'ensemble.
+\textbf{Chaque outil à sa place.} Les scripts Bash téléchargent, contrôlent les
+fichiers et orchestrent l'ensemble ; Python calcule. Tous les indicateurs sont
+préparés à l'avance : l'écran n'a plus qu'à les afficher, sans attente.
 
-\textbf{Le tableau de bord ne calcule presque rien.} Tous les indicateurs sont
-préparés par le pipeline. L'application lit 1,9~Mo de fichiers agrégés au lieu
-de 677\,665 ventes : elle démarre en quelques secondes et tient dans un serveur de
-512~Mo de mémoire. Une médiane ne s'additionnant pas, chaque combinaison de
-filtres proposée à l'écran (territoire, type de bien, période) est calculée à
-l'avance à partir des ventes elles-mêmes.
+\textbf{Une commande suffit.} Sous Linux, macOS ou Windows, un seul script
+télécharge les données, prépare l'application et lance le tableau de bord :
 
-\textbf{L'application démarre toujours.} Un instantané des données finales
-(1,8~Mo) est versionné dans le dépôt. Si le pipeline n'a pas tourné ou a
-échoué, le tableau de bord l'utilise et l'indique à l'écran. Une panne de
-réseau ne produit donc jamais une page d'erreur.
+\begin{center}
+\colorbox{grisclair}{\parbox{0.94\linewidth}{\ttfamily\small
+git clone https://github.com/paologitpython/immo-dashboard.git \\
+cd immo-dashboard \&\& ./deploy.sh}}
+\end{center}
+
+\textbf{Le service continue, même quand une source tombe.} Si les données
+publiques sont injoignables, l'application démarre avec les dernières données
+valides. Si Docker est absent, elle s'installe autrement. L'utilisateur, lui,
+voit toujours sa carte.
+
+\textbf{La qualité se vérifie à chaque changement.} 117 tests et des déploiements
+réels sur trois systèmes contrôlent chaque évolution avant sa mise en ligne.
+L'application fonctionne sans droits d'administrateur et ne demande aucune
+donnée personnelle.
 
 % =============================================================================
-\section{Le pipeline : un langage par tâche}
+\section{Un premier marché, un potentiel plus vaste}
 % =============================================================================
 
-Chaque étape, et chaque connecteur entre deux étapes, utilise le langage le
-plus adapté. Notre règle : \emph{le shell
-déplace et vérifie des fichiers et enchaîne des programmes ; Python calcule
-sur des tableaux.}
+Camille est notre premier utilisateur. Elle n'est pas la seule à avoir besoin
+de cette vision.
 
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L@{}}
 \toprule
-Étape & Langage & Pourquoi \\
-\midrule
-Extraction & Bash & Télécharger avec \code{curl}, réessayer, tester qu'une archive
-est intacte : des opérations sur des fichiers, sans dépendance à installer. \\
-Nettoyage & Python & Regrouper les lignes d'une même vente, typer, filtrer :
-quelques lignes avec pandas, illisible en \code{awk}. \\
-Transformation & Python & Médianes et quartiles sur plusieurs dizaines de
-regroupements. \\
-Orchestration & Bash & Lancer quatre programmes et réagir à leur code retour
-est le rôle premier du shell. \\
+Les acheteurs & Élargir leur recherche, choisir une commune, négocier avec des faits. \\
+Les agences et les courtiers & Appuyer leurs conseils sur des ventes réelles et ouvrir de nouvelles pistes à leurs clients. \\
+Les collectivités & Suivre l'accessibilité du logement sur leur territoire. \\
 \bottomrule
 \end{tabularx}
-\caption{Répartition des langages dans le pipeline.}
-\label{tab:langages}
-\end{table}
+\end{center}
 
-\subsection{L'étape en Bash : l'extraction}
+Le socle est prêt à grandir. Trois évolutions s'imposent naturellement : ajouter
+les \textbf{loyers}, pour arbitrer entre acheter et louer ; affiner la recherche
+par \textbf{nombre de pièces} ; et sortir de l'Île-de-France, puisque la même
+source publique couvre la majeure partie du pays.
 
-\code{pipeline/extraction.sh} télécharge 40 fichiers de ventes (8 départements,
-5 années) depuis data.gouv.fr et 8 fichiers de contours auprès de l'API Géo.
-Trois précautions la rendent robuste :
-\begin{itemize}
-  \item \textbf{écriture atomique} : \code{curl} écrit dans un fichier
-        \code{.partiel}, renommé seulement en cas de succès. Une coupure de
-        réseau ne laisse jamais un fichier tronqué à la place du bon ;
-  \item \textbf{validation} : chaque fichier doit être non vide
-        (\code{[[ -s ]]}), être une archive intacte (\code{gzip -t}) et contenir
-        les colonnes dont le nettoyage a besoin ;
-  \item \textbf{traçabilité} : un manifeste CSV inventorie chaque fichier avec
-        sa taille, son nombre de lignes et son empreinte SHA-256.
-\end{itemize}
-Les fichiers déjà présents et valides sont réutilisés : un second lancement
-prend 7 secondes au lieu de 20, hors conteneur.
+\phrase{Les données étaient publiques. Nous les avons rendues utiles.}
 
-Toutes les sources n'ont pas le même poids. Sans les ventes, il n'y a rien à
-calculer : un seul fichier DVF manquant arrête le pipeline, sauf si la source,
-qui ne garde que cinq années, a retiré l'année entière. Les contours des
-communes, eux, ne changent presque jamais : si l'API Géo ne répond pas,
-l'extraction le signale et la transformation reprend les derniers contours
-connus, fournis avec le dépôt.
-
-\subsection{Les connecteurs}
-
-\textbf{Le code retour} est le premier connecteur. L'orchestrateur
-\code{run_pipeline.sh} arrête tout au premier échec et renvoie un code propre à
-l'étape fautive (10, 20, 30 ou 40) : l'appelant sait où regarder sans lire les
-journaux. \textbf{Les fichiers} sont le second. Entre Bash et Python, les CSV
-restent compressés : pandas les lit directement, ce qui évite d'écrire près de 450~Mo
-sur le disque. Entre les étapes Python, le format Parquet conserve les types
-et se lit en une fraction de seconde. \textbf{Un contrat de données}
-(\code{pipeline/contrat.py}) ferme la chaîne : il liste les fichiers et les
-colonnes que le tableau de bord attend, et sert à trois moments : à la fin du
-pipeline, au démarrage de l'application et dans les tests.
-
-Un point faible subsiste, que nous avons choisi de surveiller plutôt que de
-masquer : la liste des colonnes attendues est écrite deux fois, une en Bash
-et une en Python. Un test vérifie que les deux restent identiques.
-
-\subsection{Les règles de nettoyage}
-
-Le fichier DVF compte une ligne par local et par parcelle, et non une ligne
-par vente : une maison vendue avec trois parcelles y occupe trois lignes. Le
-prix, lui, porte sur toute la vente. Nous ne gardons donc que les ventes d'un
-seul appartement ou d'une seule maison, car répartir le prix d'une vente
-groupée reviendrait à inventer des données. Des bornes écartent ensuite les
-valeurs aberrantes. Le pipeline compte les lignes restantes après chaque
-règle (annexe~\ref{ann:nettoyage}) et le tableau de bord publie ce bilan :
-le nettoyage est vérifiable.
-
-% =============================================================================
-\section{Le tableau de bord}
-% =============================================================================
-
-L'application compte six pages et trois filtres communs. L'interface, écrite
-avec React et Three.js, montre l'Île-de-France en relief : la carte se tourne à
-360° et se transforme d'une page à l'autre. Le site construit est versionné et servi par un petit
-serveur Python : le déploiement n'a pas besoin de Node. L'application répond à
-la question d'un acheteur, \og où puis-je acheter avec mon budget ?\fg{}, avec
-deux nombres à saisir : c'est un tableau de bord, pas un assistant.
-
-La 3D ne doit pas exclure les machines modestes. L'image n'est recalculée que
-si quelque chose change, et sa qualité baisse d'elle-même quand l'affichage
-ralentit. Sans 3D, un message l'indique et tous les chiffres restent
-consultables.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.80\linewidth]{../images/carte.png}
-\caption{La page \og Carte \fg{} : l'eau recouvre les zones où 320\,000~€
-suffisent pour un appartement de 45~m² en 2025. Paris reste hors de l'eau.}
-\label{fig:carte}
-\end{figure}
-
-Trois choix statistiques méritent d'être signalés. Les classements ignorent
-les zones comptant moins de 30 ventes (seuil réglable) : avec cinq ventes, une
-médiane change du tout au tout à la vente suivante. Et les courbes mensuelles
-sont lissées sur trois mois : brutes, elles oscillent fortement, car la part
-de Paris dans les ventes d'appartements enregistrées varie d'un mois à
-l'autre (de 26~\% à 38~\% en 2025). Sans lissage, le graphique montrerait cet effet de
-composition, et non l'évolution des prix. Pour la même raison, la variation
-affichée en page d'accueil est calculée à répartition constante des ventes
-entre départements et types de bien : la médiane régionale brute monte de
-1,9~\% entre 2021 et 2025 alors qu'aucun département n'est en hausse ; à
-répartition constante, elle baisse de 7,1~\%.
-
-% =============================================================================
-\section{Conteneurisation}
-% =============================================================================
-
-Docker répond à la question posée par le cours : faire tourner le même
-programme sur des systèmes différents. Une seule image sert trois usages : le
-tableau de bord, le pipeline (même image, autre commande) et le serveur Render.
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}l L@{}}
-\toprule
-Choix & Raison \\
-\midrule
-Image \code{python:3.12-slim} & Version maintenue, disponible pour processeurs
-Intel/AMD et ARM. \\
-Dépendances copiées avant le code & Docker réutilise la couche des
-bibliothèques tant que \code{requirements.txt} ne change pas. \\
-Utilisateur \code{immo} (uid 10001) & L'application ne tourne jamais en
-\code{root}. \\
-Système de fichiers en lecture seule & Une faille dans l'application ne permet
-pas de modifier le conteneur. \\
-\code{HEALTHCHECK} & Docker sait si l'application répond, pas seulement si
-elle est démarrée. \\
-\code{exec} dans le point d'entrée & Le serveur reçoit le signal d'arrêt et se
-ferme proprement. \\
-\bottomrule
-\end{tabularx}
-\caption{Principaux choix du \code{Dockerfile} et de \code{docker-compose.yml}.}
-\label{tab:docker}
-\end{table}
-
-\textbf{Un écart assumé avec le cours.} L'exemple du cours monte un dossier
-de la machine dans le conteneur (\code{--mount type=bind}). Ce montage pose
-deux problèmes de portabilité sous Linux : le conteneur écrit avec un autre
-utilisateur que le propriétaire du dossier, et SELinux, actif par défaut sur
-Red Hat et CentOS, bloque l'accès. Nous utilisons un \textbf{volume nommé},
-géré par Docker, qui se comporte de la même façon partout. Le tableau de bord
-le monte en lecture seule ; seul le pipeline peut y écrire.
-
-% =============================================================================
-\section{Le script de déploiement}
-% =============================================================================
-
-\code{deploy.sh} est le point d'entrée unique. Il réunit ce que le cours
-sépare en \code{install.sh} et \code{launch.sh}, et procède en six temps :
-création de \code{.env} depuis le modèle, choix du mode (et, avec Docker,
-construction de l'image), arrêt d'une instance précédente, recherche d'un port
-libre, déploiement, puis attente d'une réponse HTTP avant d'annoncer le succès.
-L'image étant prête avant l'arrêt, un échec de construction ne coupe pas un
-tableau de bord en service.
-
-\textbf{Portabilité.} Le script évite tout ce qui diffère d'un système à
-l'autre. Il reste compatible avec Bash~3.2, la version ancienne que macOS
-livre encore. Il teste un port avec \code{/dev/tcp}, fonctionnalité de Bash
-lui-même, plutôt qu'avec \code{lsof} ou \code{ss}, absents de certains
-systèmes. Il cherche Python sous ses différents noms (\code{python3},
-\code{python}, \code{py -3}) et active l'environnement virtuel dans
-\code{bin/} ou dans \code{Scripts/} selon le système. Enfin,
-\code{.gitattributes} impose des fins de ligne Unix : un script enregistré
-avec des fins de ligne Windows ne s'exécute plus.
-
-\textbf{Robustesse.} Le tableau~\ref{tab:cas} liste les situations que nous
-avons provoquées. Deux défauts sont apparus pendant ces essais et ont été
-corrigés : le script attendait deux minutes un serveur déjà arrêté, et un
-port pris entre le test et le démarrage faisait échouer le déploiement. Il
-détecte maintenant l'arrêt du processus et réessaie sur le port suivant.
-
-La recette finale, un clone neuf dans un dossier dont le nom contient un
-espace, en a révélé un troisième. Ce jour-là, l'API Géo a échoué pour 2 des 8
-fichiers de contours : le déploiement a abouti, mais en 11 minutes et avec
-l'instantané de secours, alors que toutes les ventes avaient été téléchargées.
-C'est ce qui nous a conduits à rendre les contours non bloquants et à limiter
-leur délai d'attente à 60 secondes.
-
-Une dernière série d'essais, sous WSL et Git Bash, a corrigé trois défauts :
-la recherche d'un port libre restait figée plus de deux minutes sous WSL~2 en
-réseau \og mirrored \fg{}, Ctrl+C laissait le serveur tourner, et
-\code{stop} pouvait viser un programme ayant repris le numéro de processus.
-Chacun a maintenant son test.
-
-Le déploiement Docker rejoué sous WSL~2 a révélé un défaut plus discret : les
-gros téléchargements se figeaient dans le conteneur, car Docker envoie des
-paquets de 1\,500 octets quand un VPN ou un partage de connexion en accepte
-moins. Si la construction échoue, le script la relance désormais avec le réseau
-de la machine, et les conteneurs utilisent des paquets de 1\,400 octets. Le parcours complet y prenait
-7 minutes 14 ; il en prend 4 minutes 20 depuis que les fichiers se
-téléchargent huit à la fois et qu'une connexion figée est abandonnée après
-10 secondes. Une relance sans téléchargement prend 10 secondes.
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}L L@{}}
-\toprule
-Situation provoquée & Comportement \\
-\midrule
-Docker absent ou arrêté & Bascule en mode local, avec un message. \\
-Port occupé par un autre programme & Utilise le port libre suivant et l'affiche. \\
-Port pris au dernier moment & Détecte l'arrêt du serveur, réessaie (12 s). \\
-Docker muet, trop ancien ou mal réglé & Bascule en mode local. \\
-Image Docker impossible à construire & Trois essais, puis bascule en mode local. \\
-Réseau coupé pendant le pipeline & Démarre avec l'instantané de secours. \\
-Connexion coupée pendant un téléchargement & Réessaie jusqu'à cinq fois. \\
-API des contours en panne & Ventes à jour, derniers contours connus. \\
-Script relancé pendant que l'application tourne & Remplace l'instance, sans doublon. \\
-Port fermé qui ne répond pas (WSL~2) & Conclut en deux secondes que le port est libre. \\
-Ctrl+C en mode local & Arrête le serveur, puis le script. \\
-Numéro de processus repris par un autre programme & \code{stop} ne l'arrête pas. \\
-Python absent, trop ancien ou trop récent & Message indiquant quoi installer. \\
-Port invalide ou option inconnue & Refus immédiat, code retour 2. \\
-\bottomrule
-\end{tabularx}
-\caption{Cas limites testés.}
-\label{tab:cas}
-\end{table}
-
-% =============================================================================
-\section{Réseau et permissions}
-% =============================================================================
-
-\textbf{Réseau.} Par défaut, le tableau de bord n'est joignable que depuis
-la machine qui l'héberge (\code{127.0.0.1}). L'ouvrir au réseau demande une
-décision explicite : \code{ADRESSE_ECOUTE=0.0.0.0} dans \code{.env}, puis
-l'ouverture du port dans le pare-feu, décrite dans le README. Ce défaut
-évite aussi l'alerte du pare-feu de Windows au premier lancement. Dans le
-conteneur, le serveur écoute nécessairement sur \code{0.0.0.0} ; c'est la
-publication du port par Docker qui décide de l'exposition réelle. Le port
-par défaut, 8501, est supérieur à 1024 : aucun droit d'administrateur n'est
-requis.
-
-\textbf{Permissions.} Nous appliquons le principe du moindre privilège. Les
-scripts sont enregistrés dans Git avec le mode 755, ce qu'un test vérifie ;
-aucun fichier n'est en 777. Dans l'image, le code appartient à \code{root} et
-l'application, qui tourne sous un autre utilisateur, ne peut que le lire. Le
-fichier \code{.env} est lu ligne par ligne et jamais exécuté : la commande
-habituelle \code{source .env} lancerait n'importe quelle instruction écrite
-dedans. Aucun secret n'est nécessaire, les sources étant publiques.
-
-% =============================================================================
-\section{Qualité, intégration continue et mise en ligne}
-\label{sec:ci}
-% =============================================================================
-
-\textbf{Tests.} Les 117 tests couvrent les règles de nettoyage (sur des ventes
-fabriquées), les calculs, le contrat de données, les six pages de
-l'application, les scripts Bash et le cycle de vie de \code{deploy.sh}. L'extraction est testée contre un faux
-serveur HTTP local : les tests n'ont pas besoin d'Internet. Ils ont révélé un
-cas que nous n'avions pas prévu : un fichier source aux fins de ligne Windows
-faisait échouer le contrôle des colonnes.
-
-\textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le
-déploiement sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité. Une tâche
-reconstruit aussi le site et vérifie qu'il correspond à ses sources.
-
-\begin{table}[h]
-\centering\small
-\begin{tabularx}{\linewidth}{@{}l L r@{}}
-\toprule
-Tâche & Contenu & Durée \\
-\midrule
-Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 96 s \\
-Interface 3D & Tests, reconstruction du site, comparaison avec la version livrée & 31 s \\
-Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 51 s \\
-Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 33 s \\
-Déploiement local, macOS & idem & 112 s \\
-Déploiement local, Windows & idem, dans Git Bash & 57 s \\
-\bottomrule
-\end{tabularx}
-\caption{Les six tâches de déploiement et de contrôle, toutes réussies
-(exécution du 23 décembre 2026, périmètre réduit à un département et une année).}
-\label{tab:ci}
-\end{table}
-
-\textbf{Gestion des versions.} Le dépôt suit GitFlow : \code{main} est la
-version livrable, celle que l'on clone ; \code{develop} intègre les
-fonctionnalités ; chaque fonctionnalité a sa branche et sa pull request.
-Une limite, que nous signalons : jusqu'à la version 2.0, les pull requests
-ont été validées par l'intégration continue, sans relecture par un pair.
-
-\textbf{Mise en ligne.} Le fichier \code{render.yaml} décrit le service
-Render en code : image construite avec le \code{Dockerfile} du dépôt, test de
-santé, et mise en ligne de \code{main} seulement après la réussite de
-l'intégration continue. L'application est en ligne à l'adresse
-\url{https://immo-dashboard-6cr9.onrender.com}. Elle sert de démonstration ;
-\code{./deploy.sh} permet la même installation sur un serveur d'entreprise.
-
-% =============================================================================
-\section{Limites et suites}
-% =============================================================================
-
-\begin{itemize}
-  \item \textbf{L'image pèse 581~Mo}, pour l'essentiel des bibliothèques de
-        calcul. Une image séparée pour le pipeline allégerait celle du
-        tableau de bord.
-  \item \textbf{La démonstration en ligne sert l'instantané} : le pipeline
-        n'y tourne pas, faute de mémoire sur l'offre gratuite.
-  \item \textbf{Les données ont leurs angles morts} : ni l'état du bien, ni
-        l'étage, ni les ventes sur plan ; et les derniers mois sont
-        incomplets, les ventes étant publiées avec retard.
-  \item \textbf{Portabilité vérifiée sur les systèmes de GitHub}, pas sur une
-        distribution Red Hat avec SELinux, pour laquelle le volume nommé est
-        pourtant conçu.
-\end{itemize}
-
-Ce projet nous a surtout appris que la robustesse ne se décrète pas : chaque
-défaut corrigé l'a été parce qu'un essai ou un test l'avait fait apparaître.
-Écrire un script qui fonctionne sur sa propre machine prend une heure ; le
-rendre indifférent à la machine, au réseau et à l'état laissé par
-l'exécution précédente a occupé la plus grande partie du travail.
+\begin{center}
+\textbf{Voir la démonstration :} \url{https://immo-dashboard-6cr9.onrender.com}\\
+\textbf{Consulter le projet :} \url{https://github.com/paologitpython/immo-dashboard}
+\end{center}
 
 % =============================================================================
 % ANNEXES (hors décompte des huit pages)
@@ -560,31 +348,8 @@ l'exécution précédente a occupé la plus grande partie du travail.
 \clearpage
 \appendix
 \section*{Annexes}
-\addcontentsline{toc}{section}{Annexes}
-\renewcommand{\thesubsection}{\Alph{subsection}}
 
-\subsection{Bilan du nettoyage}
-\label{ann:nettoyage}
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{0.92\linewidth}{@{}L r r@{}}
-\toprule
-Après la règle & Lignes restantes & Part \\
-\midrule
-Lignes brutes téléchargées & 2\,433\,220 & 100,0 \% \\
-Ventes classiques (hors échanges, adjudications, ventes sur plan) & 2\,125\,296 & 87,3 \% \\
-Locaux distincts (maisons, appartements, locaux professionnels) & 889\,855 & 36,6 \% \\
-Ventes portant sur un seul logement & 685\,715 & 28,2 \% \\
-Prix, surface, commune et date renseignés & 685\,446 & 28,2 \% \\
-Surface entre 9 et 500 m², prix entre 10\,000 € et 20 M€ & 680\,238 & 28,0 \% \\
-Prix au m² entre 500 et 30\,000 € & 677\,665 & 27,9 \% \\
-\bottomrule
-\end{tabularx}
-\caption{Lignes restantes après chaque règle, Île-de-France, 2021 à 2025.}
-\end{table}
-
-\subsection{Quelques résultats}
+\subsection{Le marché en un tableau}
 
 \begin{table}[H]
 \centering\small
@@ -609,29 +374,81 @@ Seine-et-Marne (77) & 84\,268 & 3\,112 € & 80 m² \\
 Beaumont-du-Gâtinais (1\,309 €/m²).}
 \end{table}
 
-\subsection{Commandes utiles}
+
+\subsection{De la donnée brute à la vente exploitable}
 
 \begin{table}[H]
 \centering\small
+\begin{tabularx}{0.92\linewidth}{@{}L r r@{}}
+\toprule
+Après la règle & Lignes restantes & Part \\
+\midrule
+Lignes brutes téléchargées & 2\,433\,220 & 100,0 \% \\
+Ventes classiques (hors échanges, adjudications, ventes sur plan) & 2\,125\,296 & 87,3 \% \\
+Locaux distincts (maisons, appartements, locaux professionnels) & 889\,855 & 36,6 \% \\
+Ventes portant sur un seul logement & 685\,715 & 28,2 \% \\
+Prix, surface, commune et date renseignés & 685\,446 & 28,2 \% \\
+Surface entre 9 et 500 m², prix entre 10\,000 € et 20 M€ & 680\,238 & 28,0 \% \\
+Prix au m² entre 500 et 30\,000 € & 677\,665 & 27,9 \% \\
+\bottomrule
+\end{tabularx}
+\caption{Lignes restantes après chaque règle, Île-de-France, 2021 à 2025.}
+\end{table}
+
+
+\subsection{Les choix techniques}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+Choix & Bénéfice \\
+\midrule
+Extraction et orchestration en Bash & Téléchargements parallèles, reprise après coupure, contrôle de chaque fichier, sans dépendance à installer. \\
+Traitement en Python & Nettoyage, médianes et quartiles pour chaque combinaison de territoire, de type de bien et de période. \\
+Contrat de données & Le format attendu est vérifié à la fin du pipeline, au démarrage de l'application et dans les tests. \\
+Interface React et Three.js & Une carte en relief fluide, dont la qualité s'ajuste à l'ordinateur. \\
+Docker, avec repli sur Python & Le même comportement partout, y compris sans Docker. \\
+Conteneur sans droits \code{root}, en lecture seule & Une faille éventuelle ne permet pas de modifier l'application. \\
+Écoute locale par défaut & L'ouverture au réseau est une décision explicite. \\
+Intégration continue GitHub Actions & Tests, contrôle du code et déploiements réels sous Linux, macOS et Windows. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Quand tout ne se passe pas comme prévu}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L L@{}}
+\toprule
+Situation & Réaction de \code{deploy.sh} \\
+\midrule
+Docker absent, arrêté ou inutilisable & Installation dans un environnement Python isolé. \\
+Port occupé par un autre programme & Utilisation du port libre suivant, affiché à l'écran. \\
+Réseau coupé pendant la préparation & Démarrage avec les dernières données valides. \\
+Contours des communes indisponibles & Ventes à jour, derniers contours connus. \\
+Script relancé pendant que l'application tourne & Remplacement de l'instance, sans doublon. \\
+Python absent ou incompatible & Message indiquant quoi installer. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Commandes utiles}
+
+\begin{center}\small
 \begin{tabularx}{\linewidth}{@{}l L@{}}
 \toprule
 Commande & Effet \\
 \midrule
-\code{./deploy.sh} & Déploie avec Docker s'il est disponible, sinon en local. \\
-\code{./deploy.sh docker} \,/\, \code{local} & Force un mode. \\
-\code{./deploy.sh --port 9000} & Change le port. \\
-\code{./deploy.sh --sans-pipeline} & Démarre sans télécharger les données. \\
+\code{./deploy.sh} & Déploie avec Docker s'il est disponible, sinon avec Python. \\
+\code{./deploy.sh --sans-pipeline} & Démarre avec les données fournies, sans téléchargement. \\
+\code{./deploy.sh --port 9000} & Choisit le port. \\
 \code{./deploy.sh stop} \,/\, \code{status} \,/\, \code{logs} & Arrête, interroge, affiche les journaux. \\
-\code{./pipeline/run_pipeline.sh} & Exécute le pipeline seul. \\
-\code{./pipeline/run_pipeline.sh --depuis nettoyage} & Reprend sans retélécharger. \\
-\code{./scripts/maj_instantane.sh} & Met à jour l'instantané de secours. \\
-\code{pytest} & Lance les 105 tests Python. \\
+\code{./pipeline/run_pipeline.sh} & Exécute la chaîne de données seule. \\
 \bottomrule
 \end{tabularx}
-\end{table}
+\end{center}
 
-\clearpage
-\subsection{Du cours au projet}
+\subsection{Les notions du cours mises en pratique}
 
 \begin{table}[H]
 \centering\small
@@ -656,18 +473,14 @@ Chapitre & Notion du cours & Usage dans le projet \\
 \caption{Correspondance détaillée, page par page, dans \code{docs/feuille_de_route.md}.}
 \end{table}
 
-\subsection{Autres pages du tableau de bord}
+
+\subsection{D'autres façons d'explorer le marché}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.74\linewidth]{../images/vue_ensemble.png}
-\caption{La page \og Vue d'ensemble \fg{}.}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.74\linewidth]{../images/classements.png}
-\caption{La page \og Classements \fg{}.}
+\includegraphics[width=0.49\linewidth]{../images/evolution.png}\hfill
+\includegraphics[width=0.49\linewidth]{../images/classements.png}
+\caption{À gauche, les communes qui montent et celles qui baissent depuis 2021. À droite, le classement des prix.}
 \end{figure}
 
 \end{document}
