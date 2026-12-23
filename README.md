@@ -83,9 +83,9 @@ Pour arrêter l'application :
 
 Trois filtres communs suivent votre navigation : territoire, type de bien et période.
 Glissez la souris pour tourner la carte à 360°, ou lancez « Tour à 360° » pour
-qu'elle tourne seule ; « Recentrer » rétablit la vue de départ. Utilisez la molette pour zoomer,
-cliquez sur une commune pour ouvrir sa fiche, et réduisez le panneau pour voir
-la carte en plan large.
+qu'elle tourne seule ; « Recentrer » rétablit la vue de départ. Utilisez la
+molette pour zoomer, cliquez sur une commune pour ouvrir sa fiche, et réduisez
+le panneau pour voir la carte en plan large.
 
 <div align="center">
 <img src="docs/images/carte.png" alt="Carte des communes accessibles selon le budget" width="850">
@@ -196,7 +196,7 @@ installation neuve avec Docker :
 
 ## Qualité
 
-Chaque modification est validée automatiquement par 116 tests et par un
+Chaque modification est validée automatiquement par 117 tests et par un
 déploiement réel : avec Docker sous Linux, avec Python sous Linux, macOS et
 Windows. Les sources de données sont contrôlées chaque mois.
 
