@@ -167,7 +167,8 @@ def creer_serveur(adresse: str, port: int, dossier: Path = DOSSIER_SITE) -> Thre
 
         def log_message(self, modele: str, *arguments) -> None:
             # Le test de santé, toutes les 30 secondes, noierait le journal.
-            if not self.path.startswith("/sante"):
+            # Une requête illisible est refusée avant que son adresse soit connue.
+            if not getattr(self, "path", "").startswith("/sante"):
                 super().log_message(modele, *arguments)
 
     class Serveur(ThreadingHTTPServer):
