@@ -69,6 +69,9 @@ Pour arrêter l'application :
 > **Aperçu immédiat.** `./deploy.sh --sans-pipeline` démarre avec les données
 > fournies dans le dépôt, sans les télécharger.
 
+> **Interface 3D (prototype).** `./scripts/interface.sh` ouvre les mêmes données en
+> relief sur <http://localhost:8600>. Docker suffit, ou bien Node 22 et Python avec pandas.
+
 ## Fonctionnalités
 
 | Page | Ce qu'elle vous apporte |
@@ -191,7 +194,7 @@ installation neuve avec Docker :
 
 ## Qualité
 
-Chaque modification est validée automatiquement par 115 tests et par un
+Chaque modification est validée automatiquement par 129 tests et par un
 déploiement réel : avec Docker sous Linux, avec Python sous Linux, macOS et
 Windows. Les sources de données sont contrôlées chaque mois.
 
@@ -235,6 +238,7 @@ immo-dashboard/
 ├── docker-compose.yml    Services et volume de données
 ├── render.yaml           Hébergement de la démonstration
 ├── app/                  Tableau de bord Streamlit
+├── interface/            Interface 3D (React, Three.js), en prototype
 ├── pipeline/             Extraction, nettoyage, transformation
 ├── scripts/              Outils d'exploitation
 ├── data/                 Données de secours
