@@ -52,7 +52,7 @@ export function construireRelief(D, formes) {
 
 export class Moteur {
   constructor(n, formes) {
-    Object.assign(this, { n, formes, donnees: new Float32Array(n * 5 * 4), etiquettes: [] });
+    Object.assign(this, { n, formes, donnees: new Float32Array(n * 5 * 4), etiquettes: [], fin: 0, enMarche: false });
     this.texture = new DataTexture(this.donnees, n, 5, RGBAFormat, FloatType);
     this.texture.magFilter = this.texture.minFilter = NearestFilter;
     const v = (value) => ({ value });
@@ -87,6 +87,7 @@ export class Moteur {
     d.set(pos, 8 * n); d.set(col, 12 * n);
     this.texture.needsUpdate = true;
     this.u.uMix.value = mouvementReduit ? 99 : 0;
+    this.fin = attente + RETARD + DUREE + 0.1; // instant où plus rien ne bouge
     this.etiquettes = etiquettes;
   }
 }

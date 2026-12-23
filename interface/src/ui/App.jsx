@@ -1,6 +1,6 @@
-import { Component, useEffect, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { REGION, TOUS, TOUTE, annees } from "../calculs.js";
-import { PAGES, aller, changer, useEtat } from "../etat.js";
+import { PAGES, aller, changer, useEtat, useSurvol } from "../etat.js";
 import { court, entier, eurosM2 } from "../formats.js";
 import Scene from "../scene/Scene.jsx";
 import { Choix, Liste, Recherche } from "./elements.jsx";
@@ -29,17 +29,21 @@ function Filtres({ D }) {
   );
 }
 
+const souris = [0, 0];
 function Survol({ D }) {
-  const { survol, type, periode, choisie } = useEtat(), [p, setP] = useState([0, 0]);
+  const { type, periode, choisie } = useEtat(), survol = useSurvol((s) => s.zone), bulle = useRef();
+  // La bulle suit la souris sans repasser par React.
+  const placer = () => { if (bulle.current) bulle.current.style.transform = `translate(${Math.min(souris[0] + 16, innerWidth - 240)}px, ${Math.max(8, souris[1] - 70)}px)`; };
   useEffect(() => {
-    const suivre = (e) => setP([e.clientX, e.clientY]);
+    const suivre = (e) => { souris[0] = e.clientX; souris[1] = e.clientY; placer(); };
     addEventListener("pointermove", suivre);
     return () => removeEventListener("pointermove", suivre);
   }, []);
+  useLayoutEffect(placer);
   if (survol == null || survol === choisie) return null;
   const t = D.prixZone[type][periode];
   return (
-    <div className="bulle" style={{ transform: `translate(${Math.min(p[0] + 16, innerWidth - 240)}px, ${Math.max(8, p[1] - 70)}px)` }}>
+    <div className="bulle" ref={bulle}>
       <b>{court(D.zones.nom[survol])}</b><span className="chiffres">{eurosM2(t.m2[survol])}</span><small>{entier(t.n[survol])} ventes</small>
     </div>
   );

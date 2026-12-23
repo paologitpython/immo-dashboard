@@ -82,8 +82,8 @@ Pour arrêter l'application :
 | **Données et méthode** | L'origine des données, les règles de calcul et les téléchargements |
 
 Trois filtres communs suivent votre navigation : territoire, type de bien et période.
-La carte tourne d'elle-même ; « Arrêter » la fige et « Recentrer » rétablit la vue
-de départ. Glissez la souris pour la tourner à 360°, utilisez la molette pour zoomer,
+Glissez la souris pour tourner la carte à 360°, ou lancez « Tour à 360° » pour
+qu'elle tourne seule ; « Recentrer » rétablit la vue de départ. Utilisez la molette pour zoomer,
 cliquez sur une commune pour ouvrir sa fiche, et réduisez le panneau pour voir
 la carte en plan large.
 

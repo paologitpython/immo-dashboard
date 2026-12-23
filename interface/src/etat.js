@@ -10,16 +10,18 @@ export const PAGES = [
   { id: "statistiques", titre: "Statistiques", nom: "La Constellation" },
   { id: "comparer", titre: "Comparer", nom: "Collision" },
 ];
-// La carte tourne dès l'ouverture, sauf si le système demande de réduire les animations.
-const tourInitial = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const depuisAdresse = () => PAGES.find((p) => p.id === location.hash.slice(1))?.id ?? "ensemble";
+
+/** Commune sous la souris, à part : elle change sans cesse, et ne doit pas faire recalculer les pages. */
+export const useSurvol = create(() => ({ zone: null }));
+export const survoler = (zone) => useSurvol.getState().zone !== zone && useSurvol.setState({ zone });
 
 export const useEtat = create((set) => ({
   page: depuisAdresse(), territoire: REGION, type: TOUS, periode: TOUTE,
   budget: 320000, surface: 70, seuil: 30, sens: "haut", annee: null, lecture: false,
-  choisie: null, survol: null, a: null, b: null, methode: false, reduit: false, tour: tourInitial, recentrages: 0, indicateur: "m2",
+  choisie: null, a: null, b: null, methode: false, reduit: false, tour: false, recentrages: 0, indicateur: "m2",
   changer: (morceau) => set(morceau),
-  aller: (page) => { history.replaceState(null, "", `#${page}`); set({ page, choisie: null, survol: null, lecture: false }); },
+  aller: (page) => { history.replaceState(null, "", `#${page}`); survoler(null); set({ page, choisie: null, lecture: false }); },
 }));
 /** Le panneau replié se rouvre le temps de lire une fiche, puis se replie. */
 export const panneauOuvert = (e) => !e.reduit || e.choisie != null;

@@ -52,7 +52,7 @@ export const RELIEF = {
       c += vec3(1., .72, .5) * onde * .9;
       float ici = 1. - step(.5, abs(vZone - uSurvol)), elue = 1. - step(.5, abs(vZone - uChoisie));
       c = mix(c, c * 1.5 + .07, ici);
-      c += elue * vec3(.32, .26, .16) * (.65 + .35 * sin(uTemps * 3.));
+      c += elue * vec3(.32, .26, .16) * .85;
       float loin = smoothstep(120., 330., length(cameraPosition - vMonde));
       gl_FragColor = vec4(mix(c, vec3(.008, .009, .032), loin * .55) * uApparition, 1.);
       #include <colorspace_fragment>
@@ -135,9 +135,12 @@ export const MAREE = {
     float vague(vec2 p) { return bruit(p * .11 + uTemps * .16) * 2.2 + bruit(p * .27 - uTemps * .22) + bruit(p * .6 + vec2(uTemps * .4, -uTemps * .3)) * .34; }
     void main() {
       vec2 p = vMonde.xz; float e = .5;
-      vec3 n = normalize(vec3(vague(p) - vague(p + vec2(e, 0.)), 1.25, vague(p) - vague(p + vec2(0., e))));
+      float bord = 1. - smoothstep(66., 104., length(p));
+      if (bord * uMareeActive < .004) discard;
+      float ici = vague(p);
+      vec3 n = normalize(vec3(ici - vague(p + vec2(e, 0.)), 1.25, ici - vague(p + vec2(0., e))));
       vec3 vue = normalize(cameraPosition - vMonde);
-      float bord = 1. - smoothstep(66., 104., length(p)), rasant = pow(1. - max(0., dot(n, vue)), 3.);
+      float rasant = pow(1. - max(0., dot(n, vue)), 3.);
       float eclat = pow(max(0., dot(reflect(-normalize(vec3(.35, .42, -.8)), n), vue)), 46.);
       vec3 c = mix(vec3(.01, .16, .24), vec3(.1, .75, .75), rasant) + vec3(.55, .9, .85) * eclat;
       gl_FragColor = vec4(c, (.1 + .4 * rasant + eclat * .45) * bord * uMareeActive);
