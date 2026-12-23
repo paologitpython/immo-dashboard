@@ -126,19 +126,21 @@ function Regie({ moteur, D, orbite, calque }) {
 
     const ouvert = panneauOuvert(e), c = cadrer(e, D, moteur.formes), etroit = size.width < 900, vitesse = mouvementReduit ? 60 : o.actif ? 9 : 2.1;
     v.cible.x = MathUtils.damp(v.cible.x, c.cible[0], vitesse, dt); v.cible.y = MathUtils.damp(v.cible.y, c.cible[1], vitesse, dt); v.cible.z = MathUtils.damp(v.cible.z, c.cible[2], vitesse, dt);
-    // Rotation libre : lâchée en plein geste, la carte continue sur son élan ; le tour automatique fait 360° en 24 s.
-    if (!o.actif) { o.azimut += (o.elan + (e.tour ? 15 : 0)) * dt; o.elan = MathUtils.damp(o.elan, 0, 2.4, dt); }
+    // Rotation libre : lâchée en plein geste, la carte continue sur son élan ; le tour automatique fait 360° en 45 s.
+    // Il s'interrompt quand la souris vise une commune, et reprend dès qu'elle se repose.
+    const vise = e.survol != null && performance.now() - pointeur.current.bouge < 1500;
+    o.tour = MathUtils.damp(o.tour, e.tour && !vise ? 8 : 0, 3, dt);
+    if (!o.actif) { o.azimut += (o.elan + o.tour) * dt; o.elan = MathUtils.damp(o.elan, 0, 2.4, dt); }
     o.elevation = MathUtils.clamp(o.elevation, 3 - c.elevation, 89 - c.elevation);
     if (o.recentrer) {
       // Après plusieurs tours, on revient par le chemin le plus court au lieu de tout dérouler.
       const ecart = v.azimut - c.azimut;
       v.azimut = c.azimut + ((((ecart + 180) % 360) + 360) % 360) - 180;
-      Object.assign(o, { azimut: 0, elevation: 0, zoom: 1, elan: 0, recentrer: false });
+      Object.assign(o, { azimut: 0, elevation: 0, zoom: 1, elan: 0, tour: e.tour ? o.tour : 0, recentrer: false });
     }
     const recul = etroit && !ouvert ? Math.max(1, 1.3 / (size.width / (size.height * 0.75))) : etroit ? Math.max(1, 1.75 / (size.width / (size.height * 0.6))) : Math.max(1, 1.5 / (size.width / size.height));
     v.distance = MathUtils.damp(v.distance, c.distance * o.zoom * recul, vitesse, dt);
-    const derive = mouvementReduit || o.actif || e.tour ? 0 : Math.sin(clock.elapsedTime * 0.13) * 5;
-    v.azimut = MathUtils.damp(v.azimut, c.azimut + o.azimut + derive, vitesse, dt);
+    v.azimut = MathUtils.damp(v.azimut, c.azimut + o.azimut, vitesse, dt);
     v.elevation = MathUtils.damp(v.elevation, c.elevation + o.elevation, vitesse, dt);
     const [a, h] = [v.azimut * RAD, v.elevation * RAD];
     camera.position.set(v.cible.x + v.distance * Math.sin(a) * Math.cos(h), v.cible.y + v.distance * Math.sin(h), v.cible.z + v.distance * Math.cos(a) * Math.cos(h));
@@ -190,7 +192,7 @@ export default function Scene({ D }) {
   const moteur = useMemo(() => new Moteur(D.zones.code.length, mesurerFormes(D)), [D]);
   const etat = useEtat(), { page, territoire, type, periode, seuil, sens, annee, a, b, indicateur, recentrages } = etat;
   const [etiquettes, setEtiquettes] = useState([]);
-  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, elan: 0, actif: false }), pointeur = useRef({ x: 0, y: 0, present: false, glisse: false });
+  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, elan: 0, tour: 0, actif: false }), pointeur = useRef({ x: 0, y: 0, bouge: 0, present: false, glisse: false });
   const doigts = useRef(new Map()), calque = useRef(), avant = useRef({});
 
   useEffect(() => {
@@ -218,6 +220,7 @@ export default function Scene({ D }) {
     },
     onPointerMove: (e) => {
       const [x, y] = situer(e), p = pointeur.current, o = orbite.current, ancien = doigts.current.get(e.pointerId);
+      p.bouge = performance.now();
       if (ancien) {
         if (doigts.current.size === 2) {
           const autre = [...doigts.current].find(([id]) => id !== e.pointerId)[1], l = (q) => Math.hypot(q[0] - autre[0], q[1] - autre[1]) || 1;
