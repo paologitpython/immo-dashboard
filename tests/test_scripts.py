@@ -33,6 +33,7 @@ SCRIPTS = [
     "scripts/lib.sh",
     "scripts/entrypoint.sh",
     "scripts/healthcheck.sh",
+    "scripts/interface.sh",
     "scripts/maj_instantane.sh",
 ]
 
