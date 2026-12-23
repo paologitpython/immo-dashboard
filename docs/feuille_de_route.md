@@ -72,7 +72,7 @@ Le plus petit ensemble qui répond au besoin (chapitre 3, p. 57).
 | 0 | `main` | Dépôt, pitch, `.gitignore`, `.gitattributes` |
 | 1 | `feature/pipeline-extraction` | Extraction en Bash, fonctions communes |
 | 2 | `feature/pipeline-traitement` | Nettoyage, transformation, orchestrateur, contrat, instantané |
-| 3 | `feature/dashboard` | Application Streamlit, six pages |
+| 3 | `feature/dashboard` | Tableau de bord, six pages |
 | 4 | `feature/deploiement` | Dockerfile, Docker Compose, `deploy.sh` |
 | 5 | `feature/qualite-ci` | Tests, GitHub Actions, `render.yaml` |
 | 6 | `feature/documentation` | README, cette feuille de route, rapport |
@@ -90,11 +90,11 @@ Le plus petit ensemble qui répond au besoin (chapitre 3, p. 57).
 | `feature/filtre-budget` | Carte filtrée selon le budget et la surface (US13) |
 | `feature/dependances-figees` | Dépendances indirectes figées |
 
-### v2.0 : interface 3D
+### v2.0 : carte en relief et comparaison
 
 | Branche | Contenu |
 |---|---|
-| `feature/interface-3d` | Interface React et Three.js à la place de Streamlit, serveur Python sans dépendance web, comparaison de deux communes |
+| `feature/interface-3d` | Carte en relief, comparaison de deux communes, serveur Python sans dépendance web |
 
 ### Pistes
 
@@ -205,7 +205,7 @@ points, le projet fait volontairement autrement.
 | Seuil de 30 ventes pour classer une zone | Classer toutes les zones | Avec cinq ventes, une médiane change du tout au tout à la vente suivante |
 | Ventes bloquantes, contours non bloquants | Arrêter le pipeline au moindre fichier manquant | Les limites des communes ne changent presque jamais : une API de contours en panne ne doit pas priver le dashboard de ventes fraîches |
 | Instantané de secours versionné | Dépendre du réseau au démarrage | L'application doit démarrer quoi qu'il arrive |
-| Interface React et Three.js (v2.0) | Streamlit (v1.0 et v1.1), Next.js | Une carte en relief que l'on tourne et qui se transforme d'une page à l'autre est hors de portée de Streamlit ; Next.js ajouterait un serveur Node inutile pour un site statique |
+| Interface React et Three.js | Next.js | Une carte en relief que l'on tourne et qui se transforme d'une page à l'autre ; Next.js ajouterait un serveur Node inutile pour un site statique |
 | Site construit versionné dans `app/site` | Construction au déploiement | `./deploy.sh` ne demande ni Node ni npm ; la CI vérifie que le site correspond à ses sources |
 | Docker par défaut, environnement virtuel en repli | Un seul des deux | Docker pour la portabilité, le repli pour une machine sans Docker |
 | Écoute sur `127.0.0.1` par défaut | `0.0.0.0` | Ne pas exposer l'application au réseau sans décision explicite |
