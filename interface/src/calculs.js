@@ -37,7 +37,7 @@ export function variations(D, { territoire: terr, type }, debut, fin, seuil = SE
 }
 
 /**
- * Variation à répartition des ventes fixe, comme dans app/donnees.py : sinon la médiane régionale
+ * Variation à répartition des ventes fixe : sinon la médiane régionale
  * bouge dès que Paris pèse plus ou moins dans les ventes, même à prix constants.
  */
 export function variationTerritoire(D, terr, type, debut, fin) {
@@ -50,6 +50,13 @@ export function variationTerritoire(D, terr, type, debut, fin) {
     avant += a * poids; apres += b * poids;
   }
   return avant ? apres / avant - 1 : null;
+}
+
+/** Un adversaire parlant pour une commune : la plus chère de la région, ou l'une des plus vendues de grande couronne. */
+export function rival(D, i) {
+  const rangs = classement(D, { territoire: REGION, type: TOUS, periode: TOUTE }), prefere = D.zones.code.indexOf("77284");
+  const abordable = prefere >= 0 ? prefere : rangs.at(-1);
+  return i === abordable ? rangs[0] : abordable;
 }
 
 /** Zones à portée : le prix médian au m² ne dépasse pas budget / surface. */

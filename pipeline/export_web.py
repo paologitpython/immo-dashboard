@@ -23,6 +23,8 @@ LONGITUDE_ORIGINE, LATITUDE_ORIGINE = 2.45, 48.68
 KM_PAR_DEGRE = 111.32
 VENTES_MIN_PAR_TRIMESTRE = 5  # en dessous, la médiane d'un trimestre n'est pas montrée
 
+TYPES_BIEN = [config.LIBELLE_TOUS_TYPES, *config.TYPES_LOGEMENT.values()]
+
 INDICATEURS = {
     "n": "nb_ventes",
     "m2": "prix_m2_median",
@@ -71,21 +73,28 @@ def contours(dossier: Path) -> dict[str, list]:
     return resultat
 
 
-def par_selection(table: pd.DataFrame, cle: str, codes: list[str]) -> dict:
-    """{type: {période: {indicateur: [une valeur par code]}}}."""
+def par_selection(table: pd.DataFrame, cle: str, codes: list[str], periodes: list[str]) -> dict:
+    """{type: {période: {indicateur: [une valeur par code]}}}.
+
+    Toutes les combinaisons existent, même sans aucune vente (périmètre réduit).
+    """
     resultat: dict = {}
-    for (type_bien, periode), groupe in table.groupby(["type_bien", "periode"], observed=True):
-        aligne = groupe.set_index(cle).reindex(codes)
-        resultat.setdefault(type_bien, {})[periode] = {
-            court: liste(aligne[colonne]) for court, colonne in INDICATEURS.items()
-        }
+    for type_bien in TYPES_BIEN:
+        resultat[type_bien] = {}
+        for periode in periodes:
+            groupe = table[(table["type_bien"] == type_bien) & (table["periode"] == periode)]
+            aligne = groupe.set_index(cle).reindex(codes)
+            resultat[type_bien][periode] = {
+                court: liste(aligne[colonne]) for court, colonne in INDICATEURS.items()
+            }
     return resultat
 
 
 def series(table: pd.DataFrame, cle: str, temps: str, codes: list[str], axe: list[str]) -> dict:
     """{type: {"n" | "m2": [une série par code]}}."""
     resultat = {}
-    for type_bien, groupe in table.groupby("type_bien", observed=True):
+    for type_bien in TYPES_BIEN:
+        groupe = table[table["type_bien"] == type_bien]
         resultat[type_bien] = {}
         for court in ("n", "m2"):
             grille = groupe.pivot(index=cle, columns=temps, values=INDICATEURS[court])
@@ -99,6 +108,9 @@ def construire(dossier: Path) -> dict:
     zones, territoires = tables["zones"], tables["territoires"]
     codes, codes_territoires = list(zones["code_zone"]), list(territoires["code_territoire"])
     formes = contours(dossier)
+    meta = json.loads((dossier / contrat.FICHIER_METADONNEES).read_text(encoding="utf-8"))
+    annees = [str(annee) for annee in meta["perimetre"]["annees"]]
+    periodes = [config.LIBELLE_TOUTE_PERIODE, *annees]
 
     trimestriel = tables["evolution_zone"]
     trimestriel = trimestriel[trimestriel["nb_ventes"] >= VENTES_MIN_PAR_TRIMESTRE]
@@ -133,7 +145,7 @@ def construire(dossier: Path) -> dict:
     ).dropna(subset=["zone", "nb_pieces"])
 
     return {
-        "meta": json.loads((dossier / contrat.FICHIER_METADONNEES).read_text(encoding="utf-8")),
+        "meta": meta,
         "origine": "secours" if dossier == config.DOSSIER_SECOURS else "pipeline",
         "zones": {
             "code": codes,
@@ -143,9 +155,9 @@ def construire(dossier: Path) -> dict:
             "contour": [formes.get(code) for code in codes],
         },
         "territoires": {"code": codes_territoires, "nom": list(territoires["nom_territoire"])},
-        "prixZone": par_selection(tables["prix_zone"], "code_zone", codes),
+        "prixZone": par_selection(tables["prix_zone"], "code_zone", codes, periodes),
         "prixTerritoire": par_selection(
-            tables["prix_territoire"], "code_territoire", codes_territoires
+            tables["prix_territoire"], "code_territoire", codes_territoires, periodes
         ),
         "trimestres": trimestres,
         "evolutionZone": series(trimestriel, "code_zone", "trimestre", codes, trimestres),

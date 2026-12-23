@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { REGION, SEUIL_CARTE, base100, TOUTE, annees, classement, lisser, nomTerritoire, portee, TOUS, territoire, variationTerritoire, variations, zone } from "../calculs.js";
+import { REGION, SEUIL_CARTE, base100, TOUTE, annees, classement, lisser, nomTerritoire, portee, rival, TOUS, territoire, variationTerritoire, variations, zone } from "../calculs.js";
 import { changer, panneauOuvert, useEtat } from "../etat.js";
 import { court, decimal, entier, euros, eurosM2, pourcentage, surface } from "../formats.js";
 import { etalonner } from "../scene/composition.js";
@@ -37,7 +37,7 @@ export function Ensemble({ D, nom, fiche }) {
   const e = useEtat(), t = territoire(D, e.territoire, e.type, e.periode), rangs = classement(D, e), { m2 } = D.prixZone[e.type][e.periode];
   if (!t) return <Gabarit nom={nom} conclusion="Aucune vente pour cette sélection."><Vide /></Gabarit>;
   const [cher, abordable] = [rangs[0], rangs.at(-1)], [debut, fin] = e.periode === TOUTE ? [annees(D)[0], annees(D).at(-1)] : [String(e.periode - 1), e.periode];
-  const variation = variationTerritoire(D, e.territoire, e.type, debut, fin);
+  const variation = debut === fin ? null : variationTerritoire(D, e.territoire, e.type, debut, fin);
   const [titre, format] = INDICATEURS[e.indicateur], t0 = D.prixZone[e.type][e.periode], actives = classement(D, e, SEUIL_CARTE);
   const autre = e.indicateur !== "m2" && actives.length ? etalonner(actives.map((i) => t0[e.indicateur][i])) : null;
   const departements = D.territoires.code.filter((c) => c !== REGION).map((c) => ({ cle: c, nom: nomTerritoire(D, c), valeur: territoire(D, c, e.type, e.periode)?.m2 })).filter((l) => l.valeur).sort((x, y) => y.valeur - x.valeur);
@@ -109,11 +109,11 @@ export function Evolution({ D, nom, fiche }) {
   const [hausses, baisses] = [ecarts.filter(([, v]) => v > 0).slice(0, 4), ecarts.filter(([, v]) => v < 0).slice(-4).reverse()];
   return (
     <Gabarit nom={nom} fiche={fiche} aide="Au départ, toutes les communes sont à la même hauteur. Celles qui montent s'élèvent en orange, celles qui baissent s'enfoncent en bleu."
-      conclusion={rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)}{"\u00a0"}%</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
-      <div className="temps">
+      conclusion={liste.length < 2 ? "Il faut au moins deux années de données pour mesurer une évolution." : rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)}{"\u00a0"}%</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
+      {liste.length > 1 && <div className="temps">
         <button className="bouton bouton-plein" onClick={() => changer(e.lecture ? { lecture: false } : { lecture: true, annee: rang === liste.length - 1 ? +debut : +annee })}>{e.lecture ? "Pause" : "Lancer le temps"}</button>
         <Choix titre="Année" valeur={annee} onChange={(a) => changer({ annee: +a, lecture: false })} options={liste.map((a) => [a, a])} />
-      </div>
+      </div>}
       {rang > 0 && <>
         <h2>Les plus fortes hausses</h2>{hausses.length ? <Barres lignes={lignes(hausses)} format={pourcentage} couleur={signe} onChoix={choisir} /> : <p className="note">Aucune commune en hausse.</p>}
         <h2>Les plus fortes baisses</h2>{baisses.length ? <Barres lignes={lignes(baisses)} format={pourcentage} couleur={signe} onChoix={choisir} /> : <p className="note">Aucune commune en baisse.</p>}
@@ -153,10 +153,11 @@ export function Statistiques({ D, nom }) {
 
 export function Comparer({ D, nom }) {
   const e = useEtat();
-  // Duel d'ouverture : la commune la plus chère contre la plus vendue de Seine-et-Marne.
+  // Duel d'ouverture : la commune la plus chère contre une ville abordable.
   useEffect(() => {
     if (e.a != null || e.b != null) return;
-    changer({ a: D.zones.code.indexOf("75106"), b: D.zones.code.indexOf("77284") });
+    const [premiere] = classement(D, { territoire: REGION, type: TOUS, periode: TOUTE });
+    changer({ a: premiere, b: rival(D, premiere) });
   }, []);
   const cotes = [["a", e.a], ["b", e.b]].map(([c, i]) => ({ c, i, t: i == null ? null : zone(D, i, e.type, e.periode), couleur: COULEURS[c] }));
   const [a, b] = cotes, prets = a.t && b.t, m2 = (t) => e.budget / t.m2;
