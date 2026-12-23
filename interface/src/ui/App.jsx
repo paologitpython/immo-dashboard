@@ -45,6 +45,17 @@ function Survol({ D }) {
   );
 }
 
+/** Commandes de la caméra : la souris suffit, mais le tour complet reste possible au clavier. */
+function Camera() {
+  const { tour, recentrages } = useEtat();
+  return (
+    <div className="camera" role="group" aria-label="Caméra">
+      <button className="bouton" aria-pressed={tour} title="Faire tourner la carte toute seule" onClick={() => changer({ tour: !tour })}>{tour ? "Arrêter" : "Tour à 360°"}</button>
+      <button className="bouton" title="Revenir à la vue de départ" onClick={() => changer({ tour: false, choisie: null, recentrages: recentrages + 1 })}>Recentrer</button>
+    </div>
+  );
+}
+
 function Navigation() {
   const page = useEtat((s) => s.page), rang = PAGES.findIndex((p) => p.id === page);
   useEffect(() => {
@@ -70,7 +81,7 @@ function Navigation() {
 
 export default function App() {
   const [D, setD] = useState(null), [erreur, setErreur] = useState(false);
-  const { page, choisie, methode } = useEtat();
+  const { page, choisie, methode, reduit } = useEtat();
   useEffect(() => {
     fetch("./donnees.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(setD).catch(() => setErreur(true));
   }, []);
@@ -88,9 +99,10 @@ export default function App() {
         <Recherche D={D} titre="Trouver une commune" invite="Trouver une commune" onChoix={(i) => { if (["comparer", "statistiques", "classements"].includes(page)) aller("ensemble"); changer({ choisie: i, territoire: REGION }); }} />
         <button className="bouton" onClick={() => changer({ methode: true })}>Données et méthode</button>
       </header>
-      <main key={page} className={`page page-${page}`}>
+      <main key={page} className={`page page-${page} ${reduit && choisie == null ? "plan-large" : ""}`}>
         <Vue D={D} nom={infos.nom} fiche={choisie != null ? <Fiche D={D} i={choisie} /> : null} />
       </main>
+      <Camera />
       <Navigation />
       <Survol D={D} />
       {methode && <Methode D={D} />}

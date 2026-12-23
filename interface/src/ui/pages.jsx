@@ -1,9 +1,10 @@
-import { useEffect } from "react";
-import { REGION, SEUIL_CARTE, TOUTE, annees, classement, lisser, nomTerritoire, portee, territoire, variationTerritoire, variations, zone } from "../calculs.js";
-import { changer, useEtat } from "../etat.js";
+import { useEffect, useState } from "react";
+import { REGION, SEUIL_CARTE, base100, TOUTE, annees, classement, lisser, nomTerritoire, portee, TOUS, territoire, variationTerritoire, variations, zone } from "../calculs.js";
+import { changer, panneauOuvert, useEtat } from "../etat.js";
 import { court, decimal, entier, euros, eurosM2, pourcentage, surface } from "../formats.js";
+import { etalonner } from "../scene/composition.js";
 import { COULEURS, PRIX_BAS, PRIX_HAUT, couleurPrix, degradeCss } from "../palette.js";
-import { Barres, Choix, Courbes, Curseur, Nombre, Recherche, Telecharger } from "./elements.jsx";
+import { Barres, Choix, Courbes, Curseur, Nombre, Recherche, Telecharger, Volumes } from "./elements.jsx";
 
 const teinte = (prix) => `#${couleurPrix(prix).getHexString()}`;
 const reperesAnnuels = (axe) => axe.map((m, i) => [i, m.slice(0, 4)]).filter(([i]) => i === 0 || axe[i].slice(0, 4) !== axe[i - 1].slice(0, 4));
@@ -12,6 +13,7 @@ const lieu = (D, code) => (code === REGION ? "en Île-de-France" : { 75: "à Par
 
 /** Le nom de la page en très grand, puis sa conclusion en une phrase, puis le panneau de chiffres. */
 function Gabarit({ nom, conclusion, aide, children, fiche }) {
+  const ouvert = useEtat(panneauOuvert);
   return (
     <>
       <section className="titre">
@@ -19,11 +21,16 @@ function Gabarit({ nom, conclusion, aide, children, fiche }) {
         <p className="conclusion" aria-live="polite">{conclusion}</p>
         {aide && <p className="aide">{aide}</p>}
       </section>
-      <aside className="panneau" key={fiche ? "fiche" : "page"}>{fiche ?? children}</aside>
+      <aside className={`panneau ${ouvert ? "" : "replie"}`} inert={!ouvert} key={fiche ? "fiche" : "page"}>
+        {!fiche && <button className="replier" onClick={() => changer({ reduit: true })}>Réduire</button>}
+        {fiche ?? children}
+      </aside>
+      {!ouvert && <button className="bouton deplier" onClick={() => changer({ reduit: false })}>Afficher le panneau</button>}
     </>
   );
 }
-const Legende = () => <div className="legende"><i style={{ background: degradeCss }} /><span>{eurosM2(PRIX_BAS)}</span><span>Prix médian au m²</span><span>{eurosM2(PRIX_HAUT)}</span></div>;
+const Legende = ({ titre = "Prix médian au m²", bas = eurosM2(PRIX_BAS), haut = eurosM2(PRIX_HAUT) }) => <div className="legende"><i style={{ background: degradeCss }} /><span>{bas}</span><span>{titre}</span><span>{haut}</span></div>;
+const INDICATEURS = { m2: ["Prix au m²", eurosM2], prix: ["Prix d'un bien", euros], n: ["Ventes", entier] };
 const Vide = () => <p className="note">Aucune vente pour cette sélection. Élargissez le territoire, le type de bien ou la période.</p>;
 
 export function Ensemble({ D, nom, fiche }) {
@@ -31,9 +38,11 @@ export function Ensemble({ D, nom, fiche }) {
   if (!t) return <Gabarit nom={nom} conclusion="Aucune vente pour cette sélection."><Vide /></Gabarit>;
   const [cher, abordable] = [rangs[0], rangs.at(-1)], [debut, fin] = e.periode === TOUTE ? [annees(D)[0], annees(D).at(-1)] : [String(e.periode - 1), e.periode];
   const variation = variationTerritoire(D, e.territoire, e.type, debut, fin);
+  const [titre, format] = INDICATEURS[e.indicateur], t0 = D.prixZone[e.type][e.periode], actives = classement(D, e, SEUIL_CARTE);
+  const autre = e.indicateur !== "m2" && actives.length ? etalonner(actives.map((i) => t0[e.indicateur][i])) : null;
   const departements = D.territoires.code.filter((c) => c !== REGION).map((c) => ({ cle: c, nom: nomTerritoire(D, c), valeur: territoire(D, c, e.type, e.periode)?.m2 })).filter((l) => l.valeur).sort((x, y) => y.valeur - x.valeur);
   return (
-    <Gabarit nom={nom} fiche={fiche} aide="Glissez pour tourner, molette pour zoomer, cliquez sur une commune pour y plonger."
+    <Gabarit nom={nom} fiche={fiche} aide="Glissez pour tourner à 360°, molette pour zoomer, cliquez sur une commune pour y plonger."
       conclusion={rangs.length > 1 ? <>Le mètre carré vaut <b>{decimal(m2[cher] / m2[abordable])} fois plus</b> à {court(D.zones.nom[cher])} qu'à {court(D.zones.nom[abordable])}.</> : <>Le mètre carré médian vaut <b>{eurosM2(t.m2)}</b>.</>}>
       <div className="vedette"><span>Prix médian au m²</span><strong><Nombre valeur={t.m2} format={eurosM2} /></strong>
         {variation != null && <small>{pourcentage(variation)} {e.periode === TOUTE ? `entre ${debut} et ${fin}` : `par rapport à ${debut}`}, à répartition des ventes constante</small>}</div>
@@ -42,9 +51,13 @@ export function Ensemble({ D, nom, fiche }) {
         <div><dt>Bien médian</dt><dd><Nombre valeur={t.prix} format={euros} /></dd></div>
         <div><dt>Surface médiane</dt><dd><Nombre valeur={t.surface} format={surface} /></dd></div>
       </dl>
-      <h2>Par département</h2>
+      <h2>Relief selon</h2>
+      <Choix titre="Relief selon" valeur={e.indicateur} onChange={(indicateur) => changer({ indicateur })} options={Object.entries(INDICATEURS).map(([k, [nomCourt]]) => [k, nomCourt])} />
+      <h2>Prix au m² par département</h2>
       <Barres lignes={departements} format={eurosM2} couleur={teinte} onChoix={(c) => changer({ territoire: c === e.territoire ? REGION : c })} />
-      <Legende />
+      {autre ? <Legende titre={titre} bas={format(autre.min)} haut={format(autre.max)} /> : <Legende />}
+      <Telecharger nom="carte_prix_zones.csv" entetes={["Zone", "Département", "Prix médian au m²", "Prix médian d'un bien", "Surface médiane", "Ventes"]}
+        lignes={() => actives.map((i) => [D.zones.nom[i], D.zones.dep[i], t0.m2[i], t0.prix[i], t0.surface[i], t0.n[i]])} />
     </Gabarit>
   );
 }
@@ -83,7 +96,7 @@ export function Classements({ D, nom, fiche }) {
 }
 
 export function Evolution({ D, nom, fiche }) {
-  const e = useEtat(), liste = annees(D), debut = liste[0], annee = String(e.annee ?? liste.at(-1)), rang = liste.indexOf(annee);
+  const e = useEtat(), [relatif, setRelatif] = useState(false), liste = annees(D), debut = liste[0], annee = String(e.annee ?? liste.at(-1)), rang = liste.indexOf(annee);
   const globale = variationTerritoire(D, e.territoire, e.type, debut, annee), ecarts = [...variations(D, e, debut, annee)].sort((x, y) => y[1] - x[1]);
   // Lecture : une année toutes les deux secondes, depuis la première.
   useEffect(() => {
@@ -91,12 +104,12 @@ export function Evolution({ D, nom, fiche }) {
     const t = setTimeout(() => changer(rang < liste.length - 1 ? { annee: +liste[rang + 1] } : { lecture: false }), 2200);
     return () => clearTimeout(t);
   });
-  const serie = (code) => { const k = D.territoires.code.indexOf(code); return { nom: nomTerritoire(D, code), valeurs: lisser(D.evolutionTerritoire[e.type].m2[k]), couleur: code === REGION ? "#a9a6d8" : COULEURS.hausse }; };
+  const serie = (code) => { const k = D.territoires.code.indexOf(code); return { nom: nomTerritoire(D, code), valeurs: (relatif ? base100 : (v) => v)(lisser(D.evolutionTerritoire[e.type].m2[k])), couleur: code === REGION ? "#a9a6d8" : COULEURS.hausse }; };
   const lignes = (l) => l.map(([i, v]) => ({ cle: i, nom: court(D.zones.nom[i]), valeur: v })), signe = (v) => (v > 0 ? COULEURS.hausse : COULEURS.baisse);
   const [hausses, baisses] = [ecarts.filter(([, v]) => v > 0).slice(0, 4), ecarts.filter(([, v]) => v < 0).slice(-4).reverse()];
   return (
     <Gabarit nom={nom} fiche={fiche} aide="Au départ, toutes les communes sont à la même hauteur. Celles qui montent s'élèvent en orange, celles qui baissent s'enfoncent en bleu."
-      conclusion={rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)} %</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
+      conclusion={rang === 0 ? <>Tout part de <b>{debut}</b>. Lancez le temps.</> : <>En {annee}, le mètre carré a {globale < 0 ? "perdu" : "gagné"} <b>{decimal(Math.abs(globale) * 100)}{"\u00a0"}%</b> depuis {debut} {lieu(D, e.territoire)}.</>}>
       <div className="temps">
         <button className="bouton bouton-plein" onClick={() => changer(e.lecture ? { lecture: false } : { lecture: true, annee: rang === liste.length - 1 ? +debut : +annee })}>{e.lecture ? "Pause" : "Lancer le temps"}</button>
         <Choix titre="Année" valeur={annee} onChange={(a) => changer({ annee: +a, lecture: false })} options={liste.map((a) => [a, a])} />
@@ -106,8 +119,13 @@ export function Evolution({ D, nom, fiche }) {
         <h2>Les plus fortes baisses</h2>{baisses.length ? <Barres lignes={lignes(baisses)} format={pourcentage} couleur={signe} onChoix={choisir} /> : <p className="note">Aucune commune en baisse.</p>}
       </>}
       <h2>Prix médian au m², mois par mois</h2>
-      <Courbes axe={D.mois} reperes={reperesAnnuels(D.mois)} format={eurosM2} series={[REGION, ...(e.territoire === REGION ? [] : [e.territoire])].map(serie)} />
-      <p className="note">{entier(ecarts.length)} communes ont au moins 30 ventes chacune des deux années. Courbe : moyenne sur 3 mois.</p>
+      <Choix titre="Unité de la courbe" valeur={relatif} onChange={setRelatif} options={[[false, "En euros"], [true, "Base 100"]]} />
+      <Courbes axe={D.mois} reperes={reperesAnnuels(D.mois)} format={relatif ? decimal : eurosM2} series={[REGION, ...(e.territoire === REGION ? [] : [e.territoire])].map(serie)} />
+      <p className="note">{entier(ecarts.length)} communes ont au moins 30 ventes chacune des deux années. Courbe : moyenne sur 3 mois. Les derniers mois peuvent encore être complétés.</p>
+      <h2>Nombre de ventes par mois, {nomTerritoire(D, e.territoire)}</h2>
+      <Volumes axe={D.mois} reperes={reperesAnnuels(D.mois)} series={(e.type === TOUS ? ["Appartement", "Maison"] : [e.type]).map((t) => ({ nom: t, couleur: COULEURS[t], valeurs: D.evolutionTerritoire[t].n[D.territoires.code.indexOf(e.territoire)] }))} />
+      {rang > 0 && <Telecharger nom="variation_zones.csv" entetes={["Zone", "Département", `Prix au m² ${debut}`, `Prix au m² ${annee}`, "Variation (%)", `Ventes ${debut}`, `Ventes ${annee}`]}
+        lignes={() => ecarts.map(([i, v]) => { const [x, y] = [debut, annee].map((p) => D.prixZone[e.type][p]); return [D.zones.nom[i], D.zones.dep[i], x.m2[i], y.m2[i], Math.round(v * 1000) / 10, x.n[i], y.n[i]]; })} />}
     </Gabarit>
   );
 }

@@ -3,7 +3,7 @@ import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdditiveBlending, BackSide, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MathUtils, NoToneMapping, ShaderMaterial, Vector3, WebGLRenderTarget } from "three";
 import { TOUTE, TOUS, dansTerritoire } from "../calculs.js";
-import { changer, useEtat } from "../etat.js";
+import { changer, panneauOuvert, useEtat } from "../etat.js";
 import { COULEURS } from "../palette.js";
 import { HAUTEUR, NUAGE, cadrer, composer } from "./composition.js";
 import { Moteur, construireRelief, mesurerFormes, mouvementReduit } from "./moteur.js";
@@ -124,18 +124,27 @@ function Regie({ moteur, D, orbite, calque }) {
     u.uNuage.value = MathUtils.clamp(u.uNuage.value + (e.page === "statistiques" ? dt / 2.4 : -dt / 1.3), 0, 1);
     u.uSurvol.value = e.survol ?? -1; u.uChoisie.value = e.choisie ?? -1;
 
-    const c = cadrer(e, D, moteur.formes), etroit = size.width < 900, vitesse = mouvementReduit ? 60 : o.actif ? 9 : 2.1;
+    const ouvert = panneauOuvert(e), c = cadrer(e, D, moteur.formes), etroit = size.width < 900, vitesse = mouvementReduit ? 60 : o.actif ? 9 : 2.1;
     v.cible.x = MathUtils.damp(v.cible.x, c.cible[0], vitesse, dt); v.cible.y = MathUtils.damp(v.cible.y, c.cible[1], vitesse, dt); v.cible.z = MathUtils.damp(v.cible.z, c.cible[2], vitesse, dt);
-    const recul = etroit ? Math.max(1, 1.75 / (size.width / (size.height * 0.6))) : Math.max(1, 1.5 / (size.width / size.height));
+    // Rotation libre : lâchée en plein geste, la carte continue sur son élan ; le tour automatique fait 360° en 24 s.
+    if (!o.actif) { o.azimut += (o.elan + (e.tour ? 15 : 0)) * dt; o.elan = MathUtils.damp(o.elan, 0, 2.4, dt); }
+    o.elevation = MathUtils.clamp(o.elevation, 3 - c.elevation, 89 - c.elevation);
+    if (o.recentrer) {
+      // Après plusieurs tours, on revient par le chemin le plus court au lieu de tout dérouler.
+      const ecart = v.azimut - c.azimut;
+      v.azimut = c.azimut + ((((ecart + 180) % 360) + 360) % 360) - 180;
+      Object.assign(o, { azimut: 0, elevation: 0, zoom: 1, elan: 0, recentrer: false });
+    }
+    const recul = etroit && !ouvert ? Math.max(1, 1.3 / (size.width / (size.height * 0.75))) : etroit ? Math.max(1, 1.75 / (size.width / (size.height * 0.6))) : Math.max(1, 1.5 / (size.width / size.height));
     v.distance = MathUtils.damp(v.distance, c.distance * o.zoom * recul, vitesse, dt);
-    const derive = mouvementReduit || o.actif ? 0 : Math.sin(clock.elapsedTime * 0.13) * 5;
+    const derive = mouvementReduit || o.actif || e.tour ? 0 : Math.sin(clock.elapsedTime * 0.13) * 5;
     v.azimut = MathUtils.damp(v.azimut, c.azimut + o.azimut + derive, vitesse, dt);
-    v.elevation = MathUtils.damp(v.elevation, MathUtils.clamp(c.elevation + o.elevation, 5, 86), vitesse, dt);
+    v.elevation = MathUtils.damp(v.elevation, c.elevation + o.elevation, vitesse, dt);
     const [a, h] = [v.azimut * RAD, v.elevation * RAD];
     camera.position.set(v.cible.x + v.distance * Math.sin(a) * Math.cos(h), v.cible.y + v.distance * Math.sin(h), v.cible.z + v.distance * Math.cos(a) * Math.cos(h));
     camera.lookAt(v.cible);
-    // La scène se décale pour ne jamais passer sous le panneau.
-    v.dx = MathUtils.damp(v.dx, etroit ? 0 : 150, 3, dt); v.dy = MathUtils.damp(v.dy, etroit ? size.height * 0.07 : -size.height * 0.045, 3, dt);
+    // La scène se décale pour ne jamais passer sous le panneau, et se recentre quand il est replié.
+    v.dx = MathUtils.damp(v.dx, etroit || !ouvert ? 0 : 150, 3, dt); v.dy = MathUtils.damp(v.dy, !ouvert ? -size.height * 0.03 : etroit ? size.height * 0.07 : -size.height * 0.045, 3, dt);
     camera.setViewOffset(size.width, size.height, v.dx, v.dy, size.width, size.height);
     camera.updateMatrixWorld();
 
@@ -148,7 +157,7 @@ function Regie({ moteur, D, orbite, calque }) {
       point.project(camera);
       const [px, py, demi] = [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height, cible.texte.length * 3.8 + 6], haut = cible.sous ? 36 : 20;
       const libre = !prises.some(([x, y, l, t]) => Math.abs(x - px) < l + demi && py - haut < y && y - t < py);
-      const visible = libre && point.z < 1 && u.uMix.value > 1.5 && px > demi && py > haut + 70 && !(titre && px - demi < titre.right && py - haut < titre.bottom) && (etroit || px < size.width - 380 - demi);
+      const visible = libre && point.z < 1 && u.uMix.value > 1.5 && px > demi && py > haut + 70 && !(titre && px - demi < titre.right && py - haut < titre.bottom) && (etroit || !ouvert || px < size.width - 380 - demi);
       if (visible) prises.push([px, py, demi, haut]);
       el.style.opacity = visible ? 1 : 0;
       el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -100%)`;
@@ -179,9 +188,9 @@ function Finitions({ force }) {
 
 export default function Scene({ D }) {
   const moteur = useMemo(() => new Moteur(D.zones.code.length, mesurerFormes(D)), [D]);
-  const etat = useEtat(), { page, territoire, type, periode, seuil, sens, annee, a, b } = etat;
+  const etat = useEtat(), { page, territoire, type, periode, seuil, sens, annee, a, b, indicateur, recentrages } = etat;
   const [etiquettes, setEtiquettes] = useState([]);
-  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, actif: false }), pointeur = useRef({ x: 0, y: 0, present: false, glisse: false });
+  const orbite = useRef({ azimut: 0, elevation: 0, zoom: 1, elan: 0, actif: false }), pointeur = useRef({ x: 0, y: 0, present: false, glisse: false });
   const doigts = useRef(new Map()), calque = useRef(), avant = useRef({});
 
   useEffect(() => {
@@ -190,11 +199,13 @@ export default function Scene({ D }) {
     if (pluie) { moteur.u.uPluie.value = -0.5; moteur.u.uChoc.value = -2.1; }
     moteur.viser(composition, pluie ? 1.9 : 0, page === "comparer");
     if (page === "comparer" && a != null && b != null) moteur.u.uChoc.value = -1.15;
-    if (change) Object.assign(orbite.current, { azimut: 0, elevation: 0, zoom: 1 });
+    if (change) orbite.current.recentrer = true;
     avant.current = { page };
     setEtiquettes(composition.etiquettes);
-  }, [D, moteur, page, territoire, type, periode, seuil, sens, annee, a, b]);
+  }, [D, moteur, page, territoire, type, periode, seuil, sens, annee, a, b, indicateur]);
   useEffect(() => { orbite.current.zoom = 1; }, [etat.choisie, territoire]);
+
+  useEffect(() => { if (recentrages) orbite.current.recentrer = true; }, [recentrages]);
 
   const situer = (e) => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const gestes = {
@@ -202,8 +213,8 @@ export default function Scene({ D }) {
       const [x, y] = situer(e);
       e.currentTarget.setPointerCapture(e.pointerId);
       doigts.current.set(e.pointerId, [x, y]);
-      Object.assign(pointeur.current, { x, y, present: true, depart: [x, y], glisse: false });
-      if (useEtat.getState().intro) changer({ intro: false });
+      Object.assign(pointeur.current, { x, y, present: true, depart: [x, y], glisse: false, instant: performance.now() });
+      orbite.current.elan = 0;
     },
     onPointerMove: (e) => {
       const [x, y] = situer(e), p = pointeur.current, o = orbite.current, ancien = doigts.current.get(e.pointerId);
@@ -213,7 +224,10 @@ export default function Scene({ D }) {
           o.zoom = MathUtils.clamp((o.zoom * l(ancien)) / l([x, y]), 0.3, 1.6); p.glisse = true;
         } else if (p.glisse || Math.hypot(x - p.depart[0], y - p.depart[1]) > 5) {
           p.glisse = o.actif = true;
-          o.azimut -= (x - ancien[0]) * 0.28; o.elevation = MathUtils.clamp(o.elevation + (y - ancien[1]) * 0.2, -50, 55);
+          const maintenant = performance.now(), pas = -(x - ancien[0]) * 0.4;
+          o.azimut += pas; o.elevation += (y - ancien[1]) * 0.25;
+          o.elan = MathUtils.clamp(o.elan * 0.6 + (pas / Math.max(8, maintenant - p.instant)) * 400, -260, 260);
+          p.instant = maintenant;
         }
         doigts.current.set(e.pointerId, [x, y]);
       }
@@ -223,6 +237,7 @@ export default function Scene({ D }) {
       const p = pointeur.current, clic = !p.glisse, tactile = e.pointerType !== "mouse";
       doigts.current.delete(e.pointerId);
       p.glisse = orbite.current.actif = false;
+      if (performance.now() - p.instant > 90 || mouvementReduit) orbite.current.elan = 0; // immobile avant de lâcher : pas d'élan
       // Au doigt, il n'y a pas de survol avant l'appui : on laisse le temps de repérer la commune.
       if (clic && page !== "comparer" && page !== "statistiques") setTimeout(() => { changer({ choisie: useEtat.getState().survol }); if (tactile) { p.present = false; changer({ survol: null }); } }, tactile ? 220 : 0);
     },

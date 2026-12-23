@@ -15,10 +15,12 @@ const depuisAdresse = () => PAGES.find((p) => p.id === location.hash.slice(1))?.
 export const useEtat = create((set) => ({
   page: depuisAdresse(), territoire: REGION, type: TOUS, periode: TOUTE,
   budget: 320000, surface: 70, seuil: 30, sens: "haut", annee: null, lecture: false,
-  choisie: null, survol: null, a: null, b: null, methode: false, intro: true,
+  choisie: null, survol: null, a: null, b: null, methode: false, reduit: false, tour: false, recentrages: 0, indicateur: "m2",
   changer: (morceau) => set(morceau),
-  aller: (page) => { history.replaceState(null, "", `#${page}`); set({ page, choisie: null, survol: null, lecture: false, intro: false }); },
+  aller: (page) => { history.replaceState(null, "", `#${page}`); set({ page, choisie: null, survol: null, lecture: false }); },
 }));
+/** Le panneau replié se rouvre le temps de lire une fiche, puis se replie. */
+export const panneauOuvert = (e) => !e.reduit || e.choisie != null;
 export const changer = (morceau) => useEtat.getState().changer(morceau);
 export const aller = (page) => useEtat.getState().aller(page);
 addEventListener("hashchange", () => useEtat.getState().page !== depuisAdresse() && aller(depuisAdresse()));
