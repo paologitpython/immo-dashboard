@@ -3,6 +3,7 @@
 # vérifie sur des machines neuves que le projet se teste et SE DÉPLOIE.
 #
 #   qualite      linters (Bash et Python) et tests automatiques
+#   interface    tests de l'interface, site versionné conforme à ses sources
 #   docker       ./deploy.sh docker, comme chez un utilisateur
 #   portabilite  ./deploy.sh local sous Linux, macOS et Windows
 #
@@ -64,6 +65,34 @@ jobs:
       - name: Lancer les tests
         run: pytest
 
+  interface:
+    name: Interface 3D
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: interface/package-lock.json
+
+      - name: Installer les dépendances Python
+        run: pip install -r requirements.txt
+
+      - name: Tester l'interface et vérifier que le site versionné est à jour
+        run: ./scripts/interface.sh verifier
+
   docker:
     name: Déploiement Docker
     runs-on: ubuntu-latest
@@ -80,7 +109,7 @@ jobs:
           ./deploy.sh status
           bash scripts/healthcheck.sh 8501
           page="$(curl --fail --silent --show-error http://127.0.0.1:8501/)"
-          grep --quiet --ignore-case "streamlit" <<< "$page"
+          grep --quiet "Immobilier Île-de-France" <<< "$page"
 
       - name: Vérifier que le conteneur ne tourne pas en root
         run: |
@@ -141,7 +170,7 @@ jobs:
           ./deploy.sh status
           bash scripts/healthcheck.sh 8501
           page="$(curl --fail --silent --show-error http://127.0.0.1:8501/)"
-          grep --quiet --ignore-case "streamlit" <<< "$page"
+          grep --quiet "Immobilier Île-de-France" <<< "$page"
 
       # Informatif : la réussite du déploiement ne doit pas dépendre de la
       # disponibilité de data.gouv.fr ou de l'API Géo au moment du test.

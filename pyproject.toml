@@ -1,6 +1,6 @@
 [project]
 name = "immo-dashboard"
-version = "1.1.0"
+version = "2.0.0"
 description = "Dashboard des prix de l'immobilier en Île-de-France, avec son pipeline de données et son déploiement automatisé."
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
@@ -10,11 +10,9 @@ authors = [
 ]
 # Les versions exactes installées sont figées dans requirements.txt.
 dependencies = [
-    "streamlit>=1.67,<2",
     "pandas>=3.1,<4",
     "numpy>=2.5,<3",
     "pyarrow>=26,<27",
-    "plotly>=7.1,<8",
     "shapely>=2.2,<3",
 ]
 
@@ -35,4 +33,4 @@ extend-exclude = [".venv", "data"]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["pipeline", "composants", "donnees", "formats", "graphiques"]
+known-first-party = ["pipeline"]

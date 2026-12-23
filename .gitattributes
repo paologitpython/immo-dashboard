@@ -16,8 +16,19 @@ Dockerfile      text eol=lf
 *.tex           text eol=lf
 *.geojson       text eol=lf
 *.json          text eol=lf
+*.js            text eol=lf
+*.jsx           text eol=lf
+*.css           text eol=lf
+*.html          text eol=lf
+*.svg           text eol=lf
+*.lock          text eol=lf
+.gitattributes  text eol=lf
+.gitignore      text eol=lf
 
 # Fichiers binaires : jamais de conversion ni de comparaison ligne à ligne.
 *.parquet       binary
 *.png           binary
 *.pdf           binary
+
+# Site construit par scripts/interface.sh : octets conservés, exclu des statistiques de langage.
+app/site/** -text linguist-generated
