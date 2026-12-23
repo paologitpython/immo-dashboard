@@ -59,7 +59,7 @@ h1 { font-size: clamp(2.6rem, 5.4vw, 5.6rem); font-weight: 820; line-height: .9;
 @keyframes entrer { from { opacity: 0; transform: translateX(40px); } }
 .panneau { transition: transform .7s var(--sortie), opacity .4s, visibility 0s; }
 .panneau.replie { transform: translateX(calc(100% + 2rem)); opacity: 0; visibility: hidden; animation: none; transition: transform .7s var(--sortie), opacity .4s, visibility 0s .7s; }
-.replier { position: sticky; z-index: 2; top: -.35rem; float: right; margin: -.35rem -.4rem 0 .6rem; padding: .3rem .7rem; border-radius: 8px; background: #23235a; font-size: .85rem; font-weight: 600; } .replier:hover { background: #34347c; }
+.replier { position: sticky; z-index: 2; top: -.35rem; display: block; width: max-content; margin: -.35rem -.4rem .5rem auto; padding: .3rem .7rem; border-radius: 8px; background: #23235a; font-size: .85rem; font-weight: 600; } .replier:hover { background: #34347c; }
 .deplier { position: fixed; z-index: 11; right: 1.5rem; top: 5.2rem; animation: poser .6s .25s var(--sortie) both; }
 .camera { position: fixed; z-index: 21; right: 1.5rem; bottom: 1.5rem; display: flex; gap: .4rem; } .camera [aria-pressed="true"] { background: var(--or); color: #241203; }
 /* Plan large : le titre s'efface devant la carte. */
