@@ -108,6 +108,7 @@ Obstacle pour l'acheteur & Réponse de l'application & Page \\
 Il ne connaît que les prix demandés & Prix médians des ventes conclues & Vue d'ensemble \\
 Il ne sait pas où son budget suffit & Budget et surface saisis : les zones accessibles sont recouvertes par une marée & Carte \\
 Il ne sait pas comparer les communes & Zones les plus chères, les moins chères, et leur rang & Classements \\
+Il hésite entre deux communes & Prix, tendance et surface achetée, face à face & Comparer \\
 Il ignore si le marché monte ou baisse & Évolution depuis 2021, par territoire et par commune & Évolution \\
 Il ne sait pas si un prix est normal & Quartiles, et effet de la surface et du nombre de pièces & Statistiques \\
 Il ne sait pas s'il peut s'y fier & Sources, règles de nettoyage et limites publiées & Données et méthode \\
@@ -122,8 +123,8 @@ appartement de 45~m² en petite couronne et une maison de 90~m² plus loin. Son
 budget correspond à 7\,111~€/m² dans le premier cas et à 3\,556~€/m² dans le
 second. Elle saisit budget et surface sur la page \og Carte \fg{}, qui recouvre
 les zones dont le prix médian respecte ce plafond (figure~\ref{fig:carte}) :
-en 2025, 286 zones sur 314 pour l'appartement, mais aucune à Paris ; 199 sur 389
-pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 30 ventes).
+en 2025, 405 zones sur 433 pour l'appartement, mais aucune à Paris ; 489 sur 757
+pour la maison, dont aucune dans les Hauts-de-Seine (zones d'au moins 10 ventes).
 Elle passe ainsi d'une intuition à une liste de communes à visiter. L'application
 situe un budget ; elle n'estime pas un bien précis, dont l'état ou l'étage ne
 figurent pas dans les données.
@@ -163,7 +164,7 @@ Le tableau~\ref{tab:chiffres} résume le projet en quelques mesures.
 Lignes brutes téléchargées & 2\,433\,220 & Tests automatiques & 117 \\
 Ventes analysées après nettoyage & 677\,665 & Systèmes vérifiés par la CI & 3 \\
 Communes et arrondissements & 1\,287 & Premier déploiement Docker & 4 min 20 \\
-Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 183 Mo \\
+Données lues par le tableau de bord & 1,9 Mo & Mémoire du conteneur au repos & 191 Mo \\
 \bottomrule
 \end{tabularx}
 \caption{Le projet en chiffres (mesures sur un PC sous Windows avec WSL~2, décembre 2026).}
@@ -312,11 +313,15 @@ le nettoyage est vérifiable.
 
 L'application compte six pages et trois filtres communs. L'interface, écrite
 avec React et Three.js, montre l'Île-de-France en relief : la carte se tourne à
-360° et se transforme d'une page à l'autre. Elle remplace la première version,
-faite avec Streamlit. Le site construit est versionné et servi par un petit
-serveur Python : le déploiement n'a pas besoin de Node. L'application répond à la question d'un acheteur, \og où puis-je acheter avec mon
-budget ?\fg{}, avec deux nombres à saisir : c'est un tableau de bord, pas un
-assistant.
+360° et se transforme d'une page à l'autre. Le site construit est versionné et servi par un petit
+serveur Python : le déploiement n'a pas besoin de Node. L'application répond à
+la question d'un acheteur, \og où puis-je acheter avec mon budget ?\fg{}, avec
+deux nombres à saisir : c'est un tableau de bord, pas un assistant.
+
+La 3D ne doit pas exclure les machines modestes. L'image n'est recalculée que
+si quelque chose change, et sa qualité baisse d'elle-même quand l'affichage
+ralentit. Sans 3D, un message l'indique et tous les chiffres restent
+consultables.
 
 \begin{figure}[h]
 \centering
@@ -402,7 +407,7 @@ avec des fins de ligne Windows ne s'exécute plus.
 
 \textbf{Robustesse.} Le tableau~\ref{tab:cas} liste les situations que nous
 avons provoquées. Deux défauts sont apparus pendant ces essais et ont été
-corrigés : le script attendait deux minutes un Streamlit déjà arrêté, et un
+corrigés : le script attendait deux minutes un serveur déjà arrêté, et un
 port pris entre le test et le démarrage faisait échouer le déploiement. Il
 détecte maintenant l'arrêt du processus et réessaie sur le port suivant.
 
@@ -415,7 +420,7 @@ leur délai d'attente à 60 secondes.
 
 Une dernière série d'essais, sous WSL et Git Bash, a corrigé trois défauts :
 la recherche d'un port libre restait figée plus de deux minutes sous WSL~2 en
-réseau \og mirrored \fg{}, Ctrl+C laissait Streamlit tourner, et
+réseau \og mirrored \fg{}, Ctrl+C laissait le serveur tourner, et
 \code{stop} pouvait viser un programme ayant repris le numéro de processus.
 Chacun a maintenant son test.
 
@@ -490,8 +495,8 @@ faisait échouer le contrôle des colonnes.
 
 \textbf{Intégration continue.} À chaque push, GitHub Actions rejoue le
 déploiement sur des machines neuves (tableau~\ref{tab:ci}). C'est notre
-principale preuve de portabilité. Une sixième tâche, ajoutée avec l'interface
-3D, reconstruit le site et vérifie qu'il correspond à ses sources.
+principale preuve de portabilité. Une tâche
+reconstruit aussi le site et vérifie qu'il correspond à ses sources.
 
 \begin{table}[h]
 \centering\small
@@ -499,22 +504,23 @@ principale preuve de portabilité. Une sixième tâche, ajoutée avec l'interfac
 \toprule
 Tâche & Contenu & Durée \\
 \midrule
-Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 97 s \\
-Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 75 s \\
-Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 36 s \\
-Déploiement local, macOS & idem & 40 s \\
-Déploiement local, Windows & idem, dans Git Bash & 79 s \\
+Qualité et tests & \code{shellcheck}, \code{ruff}, \code{pytest} & 96 s \\
+Interface 3D & Tests, reconstruction du site, comparaison avec la version livrée & 31 s \\
+Déploiement Docker & \code{./deploy.sh docker}, test de santé, utilisateur non-root & 51 s \\
+Déploiement local, Linux & \code{./deploy.sh local}, pipeline réel, arrêt & 33 s \\
+Déploiement local, macOS & idem & 112 s \\
+Déploiement local, Windows & idem, dans Git Bash & 57 s \\
 \bottomrule
 \end{tabularx}
-\caption{Les cinq tâches de déploiement et de contrôle, toutes réussies
-(exécution du 22 décembre 2026, périmètre réduit à un département et une année).}
+\caption{Les six tâches de déploiement et de contrôle, toutes réussies
+(exécution du 23 décembre 2026, périmètre réduit à un département et une année).}
 \label{tab:ci}
 \end{table}
 
 \textbf{Gestion des versions.} Le dépôt suit GitFlow : \code{main} est la
 version livrable, celle que l'on clone ; \code{develop} intègre les
 fonctionnalités ; chaque fonctionnalité a sa branche et sa pull request.
-Une limite, que nous signalons : jusqu'à la version 1.1, les pull requests
+Une limite, que nous signalons : jusqu'à la version 2.0, les pull requests
 ont été validées par l'intégration continue, sans relecture par un pair.
 
 \textbf{Mise en ligne.} Le fichier \code{render.yaml} décrit le service

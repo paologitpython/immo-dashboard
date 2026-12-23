@@ -181,6 +181,8 @@ la branche `main` validée par l'intégration continue.
 | Docker est installé mais ne répond pas | Démarrez Docker Desktop, ou lancez `./deploy.sh local` |
 | Pas de droit d'accès à Docker (Linux) | `sudo usermod -aG docker "$USER"`, puis rouvrez votre session |
 | Docker Desktop est en mode conteneurs Windows | Clic droit sur son icône, puis « Switch to Linux containers » |
+| La carte 3D ne s'affiche pas | Activez l'accélération graphique du navigateur ; les chiffres restent consultables sans elle |
+| La carte manque de fluidité | Réduisez la fenêtre et fermez les autres onglets 3D ; la qualité s'adapte aussi d'elle-même |
 | Python 3.12 à 3.14 est introuvable | Installez [Python](https://www.python.org/downloads/), ou utilisez Docker |
 | Environnement virtuel impossible à créer (Ubuntu, Debian) | `sudo apt install python3-venv` |
 | `Permission denied` | `bash deploy.sh` |
@@ -198,7 +200,7 @@ installation neuve avec Docker :
 
 Chaque modification est validée automatiquement par 117 tests et par un
 déploiement réel : avec Docker sous Linux, avec Python sous Linux, macOS et
-Windows. Les sources de données sont contrôlées chaque mois.
+Windows. L'interface 3D est reconstruite et comparée à la version fournie. Les sources de données sont contrôlées chaque mois.
 
 <details>
 <summary><b>Exécuter les contrôles</b></summary>
