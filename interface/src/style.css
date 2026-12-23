@@ -55,7 +55,7 @@ h1 { font-size: clamp(2.6rem, 5.4vw, 5.6rem); font-weight: 820; line-height: .9;
 .aide { margin-top: .7rem; max-width: 23rem; color: var(--encre-2); font-size: .93rem; text-shadow: 0 0 12px var(--nuit), 0 0 4px var(--nuit); animation: poser .8s .5s var(--sortie) both; }
 @keyframes poser { from { opacity: 0; transform: translateY(14px); } }
 
-.panneau { position: fixed; z-index: 10; right: 1.5rem; top: 5.2rem; width: 356px; max-height: calc(100dvh - 11.4rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; padding: 1.25rem; border-radius: 18px; background: var(--vitre); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--trait); animation: entrer .9s .15s var(--sortie) both; }
+.panneau { position: fixed; z-index: 10; right: 1.5rem; top: 5.2rem; width: 356px; max-height: calc(100dvh - 11.4rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; padding: 1.25rem; border-radius: 18px; background: rgb(14 14 44 / .94); border: 1px solid var(--trait); animation: entrer .9s .15s var(--sortie) both; }
 @keyframes entrer { from { opacity: 0; transform: translateX(40px); } }
 .panneau { transition: transform .7s var(--sortie), opacity .4s, visibility 0s; }
 .panneau.replie { transform: translateX(calc(100% + 2rem)); opacity: 0; visibility: hidden; animation: none; transition: transform .7s var(--sortie), opacity .4s, visibility 0s .7s; }
