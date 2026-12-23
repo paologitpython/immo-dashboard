@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import shutil
+import socket
 import threading
 from pathlib import Path
 
@@ -59,6 +60,10 @@ def test_les_donnees_sont_compressees_et_mises_en_cache(adresse) -> None:
 
 
 def test_la_route_de_sante_repond(adresse) -> None:
+    # Une requête illisible est refusée proprement, et le serveur continue de répondre.
+    with socket.create_connection(adresse, timeout=10) as connexion:
+        connexion.sendall(b"n importe quoi\r\n\r\n")
+        assert b"400" in connexion.recv(1000)
     assert demander(adresse, "/sante")[1] == b"ok"
     reponse, corps = demander(adresse, "/sante", methode="HEAD")
     assert (reponse.status, corps) == (200, b"")
